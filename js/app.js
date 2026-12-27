@@ -303,6 +303,8 @@
       <div class="st-sep"></div>
       <div class="st-group">
         <button class="st-btn st-btn-action" id="st-ocr"><i data-lucide="scan-text"></i><span>OCR</span></button>
+        <button class="st-btn" id="st-scanner"><i data-lucide="camera"></i><span>Scan</span></button>
+        <button class="st-btn" id="st-invoice-ext"><i data-lucide="receipt"></i><span>GST/Bill</span></button>
         <button class="st-btn st-btn-action" id="st-converter"><i data-lucide="file-spreadsheet"></i><span>Convert</span></button>
         <button class="st-btn" id="st-print-tools"><i data-lucide="layout-template"></i><span>N-Up / B&amp;W</span></button>
         <button class="st-btn" id="st-batch"><i data-lucide="files"></i><span>Batch</span></button>
@@ -385,6 +387,8 @@
     $('#st-hf')?.addEventListener('click', () => Modals.openHeaderFooterModal());
     $('#st-bg')?.addEventListener('click', () => Modals.openBackgroundModal());
     $('#st-ocr')?.addEventListener('click', () => Modals.openOcrModal());
+    $('#st-scanner')?.addEventListener('click', () => global.AcroScanner?.openCameraScannerModal());
+    $('#st-invoice-ext')?.addEventListener('click', () => global.AcroScanner?.openInvoiceExtractorModal());
     $('#st-ocr-edit')?.addEventListener('click', () => Modals.openOcrModal());
     $('#st-qr-edit')?.addEventListener('click', () => global.AcroAdvanced?.openQrCodeModal());
     $('#st-form-builder')?.addEventListener('click', () => global.AcroAdvanced?.openFormBuilderModal());
@@ -1099,6 +1103,8 @@
       { label: 'Apply Watermark', group: 'Enhance', icon: 'droplets', run: () => Modals.openWatermarkModal() },
       { label: 'Headers, Footers & Bates Numbering', group: 'Enhance', icon: 'panel-top', run: () => Modals.openHeaderFooterModal() },
       { label: 'Page Background Color', group: 'Enhance', icon: 'palette', run: () => Modals.openBackgroundModal() },
+      { label: 'Camera Document Scanner (Scan → Magic B&W → PDF)', group: 'Scan', icon: 'camera', run: () => global.AcroScanner?.openCameraScannerModal() },
+      { label: 'GST & Invoice Auto-Extractor (→ Excel)', group: 'Tools', icon: 'receipt', run: () => global.AcroScanner?.openInvoiceExtractorModal() },
       { label: 'Cloud Sync & Sign In (Supabase Storage)', group: 'Cloud', icon: 'cloud', run: () => global.AcroCloud?.openCloudModal() },
       { label: 'Native Form Builder (Add Text/Checkbox/Dropdown Fields)', group: 'Forms', icon: 'text-cursor-input', run: () => global.AcroAdvanced?.openFormBuilderModal() },
       { label: 'QR Code Generator (URL / UPI / Text)', group: 'Edit', icon: 'qr-code', run: () => global.AcroAdvanced?.openQrCodeModal() },
@@ -1153,6 +1159,7 @@
       if (act === 'batch') return global.AcroProTools?.openBatchModal();
       if (act === 'compare') return global.AcroProTools?.openCompareModal();
       if (act === 'templates') return global.AcroProTools?.openTemplatesAndDeskewModal();
+      if (act === 'scanner') return global.AcroScanner?.openCameraScannerModal();
       if (!state.hasDoc) {
         const openSample = confirm('Open the interactive Demo PDF to try this tool right away?\n(Click Cancel to select your own PDF file instead.)');
         if (openSample) await loadPdfBytes(await Engine.createSamplePdfBytes(), 'AcroStudio_Demo.pdf');
@@ -1167,6 +1174,7 @@
       else if (act === 'compress') Modals.openCompressModal();
       else if (act === 'ocr') Modals.openOcrModal();
       else if (act === 'print-tools') Modals.openPrintToolsModal();
+      else if (act === 'invoice-extract') global.AcroScanner?.openInvoiceExtractorModal();
     });
 
     // Mode tabs
