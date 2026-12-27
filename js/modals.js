@@ -1238,7 +1238,7 @@
           <label>Custom Page Range (1–${total})</label>
           <input id="ocr-range" class="insp-input" value="1-${Math.min(3, total)}" placeholder="e.g. 1-3, 5" />
         </div>
-        <div class="form-hint" id="ocr-lang-note">English runs 100% offline with zero downloads. Other languages download on demand from tessdata CDN.</div>
+        <div class="form-hint" id="ocr-lang-note">English, Hindi (हिन्दी), and Mixed (English+Hindi) run 100% offline with zero downloads. Other languages download on demand from tessdata CDN.</div>
         ${existingCount ? `<div class="ocr-meta-row" style="margin-top:8px"><span>${existingCount} page(s) already have an OCR text layer.</span><button class="text-btn-sm" id="ocr-clear-existing">Clear OCR data</button></div>` : ''}
       </div>
 
@@ -1276,8 +1276,9 @@
 
     const langSel = root.querySelector('#ocr-lang');
     langSel.onchange = () => {
-      root.querySelector('#ocr-lang-note').textContent = langSel.value === 'eng'
-        ? 'English runs 100% offline with zero downloads.'
+      const isOff = ['eng', 'hin', 'eng+hin'].includes(langSel.value);
+      root.querySelector('#ocr-lang-note').textContent = isOff
+        ? 'Runs 100% offline with zero downloads (English, Hindi & Mixed).'
         : `Selected language (${langSel.value}) will download its fast traineddata model from tessdata.projectnaptha.com on first use.`;
     };
 
