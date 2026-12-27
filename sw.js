@@ -1,5 +1,5 @@
-/* AcroStudio Pro — Offline-First Service Worker (relative paths for GitHub Pages compatibility) */
-const CACHE_NAME = 'acrostudio-pro-v7';
+/* AcroStudio Pro — Production Offline-First Service Worker (Network-first app shell, Cache-first heavy vendor binaries) */
+const CACHE_NAME = 'acrostudio-pro-v8';
 
 const CORE_ASSETS = [
   './',
@@ -35,15 +35,22 @@ const CORE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) =>
+      // Bypass browser HTTP cache so deployments never get stuck with stale files
+      Promise.all(
+        CORE_ASSETS.map((url) =>
+          cache.add(new Request(url, { cache: 'reload' })).catch(() => {})
+        )
+      )
+    ).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -52,23 +59,40 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Let cross-origin requests (e.g. optional non-English OCR traineddata CDN) go straight to network
   if (url.origin !== self.location.origin) return;
 
-  // Cache-first for static assets & heavy Tesseract WASM/language files
+  // Heavy immutable assets (vendor libs, WASM cores, OCR traineddata, icons): Cache-first
+  const isImmutable =
+    url.pathname.includes('/vendor/') ||
+    url.pathname.includes('/icons/') ||
+    /\.(wasm|gz|png|jpg|jpeg|webp)$/i.test(url.pathname);
+
+  if (isImmutable) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // App shell (.html, .js, .css, manifest): Network-first so updates land immediately, offline falls back to cache
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req).then((res) => {
+    fetch(req, { cache: 'no-cache' })
+      .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
         }
         return res;
-      }).catch(() => {
-        if (req.mode === 'navigate') return caches.match('./index.html');
-        return new Response('Offline', { status: 503, statusText: 'Offline' });
-      });
-    })
+      })
+      .catch(() => caches.match(req).then((cached) => cached || (req.mode === 'navigate' ? caches.match('./index.html') : new Response('Offline', { status: 503 }))))
   );
 });
