@@ -1,7 +1,7 @@
 /* AcroStudio Pro — Adobe Acrobat Pro-inspired Studio Theme */
 :root {
-  --font-sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', Roboto, sans-serif;
-  --font-mono: 'Cascadia Code', 'Consolas', 'SFMono-Regular', monospace;
+  --font-sans: 'Segoe UI', 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', 'Kohinoor Devanagari', -apple-system, BlinkMacSystemFont, 'Inter', Roboto, sans-serif;
+  --font-mono: 'Cascadia Code', 'Consolas', 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', monospace;
 
   /* Brand */
   --accent: #e1251b;
@@ -1282,7 +1282,8 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.9; flex-shrink: 0; }
 [data-theme="light"] .ocr-conf-badge { color: #15803d; }
 .ocr-result-textarea {
   width: 100%; min-height: 220px; resize: vertical;
-  font-family: var(--font-mono); font-size: 12px; line-height: 1.5;
+  font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', 'Kohinoor Devanagari', 'Segoe UI', sans-serif;
+  font-size: 13px; line-height: 1.6;
   padding: 10px 12px; border-radius: var(--radius-sm);
   background: var(--bg-app); border: 1px solid var(--border);
   color: var(--text-primary); outline: none;
