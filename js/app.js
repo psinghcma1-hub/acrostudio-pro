@@ -303,6 +303,7 @@
       </div>
       <div class="st-sep"></div>
       <div class="st-group">
+        <button class="st-btn st-btn-action" id="st-ai-assistant"><i data-lucide="sparkles"></i><span>AI</span></button>
         <button class="st-btn st-btn-action" id="st-ocr"><i data-lucide="scan-text"></i><span>OCR</span></button>
         <button class="st-btn" id="st-scanner"><i data-lucide="camera"></i><span>Scan</span></button>
         <button class="st-btn" id="st-invoice-ext"><i data-lucide="receipt"></i><span>GST/Bill</span></button>
@@ -387,6 +388,7 @@
     $('#st-watermark')?.addEventListener('click', () => Modals.openWatermarkModal());
     $('#st-hf')?.addEventListener('click', () => Modals.openHeaderFooterModal());
     $('#st-bg')?.addEventListener('click', () => Modals.openBackgroundModal());
+    $('#st-ai-assistant')?.addEventListener('click', () => global.AcroAI?.openAiAssistantModal());
     $('#st-ocr')?.addEventListener('click', () => Modals.openOcrModal());
     $('#st-scanner')?.addEventListener('click', () => global.AcroScanner?.openCameraScannerModal());
     $('#st-invoice-ext')?.addEventListener('click', () => global.AcroScanner?.openInvoiceExtractorModal());
@@ -1105,6 +1107,7 @@
       { label: 'Apply Watermark', group: 'Enhance', icon: 'droplets', run: () => Modals.openWatermarkModal() },
       { label: 'Headers, Footers & Bates Numbering', group: 'Enhance', icon: 'panel-top', run: () => Modals.openHeaderFooterModal() },
       { label: 'Page Background Color', group: 'Enhance', icon: 'palette', run: () => Modals.openBackgroundModal() },
+      { label: 'Google AI PDF Assistant (Summarize / Q&A / Translate / Vision OCR)', group: 'AI', icon: 'sparkles', run: () => global.AcroAI?.openAiAssistantModal() },
       { label: 'Accessibility & Print Preflight Checker', group: 'Protect', icon: 'clipboard-check', run: () => global.AcroPreflight?.openPreflightModal() },
       { label: 'Camera Document Scanner (Scan → Magic B&W → PDF)', group: 'Scan', icon: 'camera', run: () => global.AcroScanner?.openCameraScannerModal() },
       { label: 'GST & Invoice Auto-Extractor (→ Excel)', group: 'Tools', icon: 'receipt', run: () => global.AcroScanner?.openInvoiceExtractorModal() },
@@ -1179,6 +1182,7 @@
       else if (act === 'print-tools') Modals.openPrintToolsModal();
       else if (act === 'invoice-extract') global.AcroScanner?.openInvoiceExtractorModal();
       else if (act === 'preflight') global.AcroPreflight?.openPreflightModal();
+      else if (act === 'ai-assistant') global.AcroAI?.openAiAssistantModal();
     });
 
     // Mode tabs
