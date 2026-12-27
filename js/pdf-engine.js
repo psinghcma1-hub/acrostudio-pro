@@ -800,6 +800,67 @@
       case 'text':
       case 'edit-text': {
         const bg = annot.bgColor || (annot.type === 'edit-text' ? '#ffffff' : 'transparent');
+        const rawText = String(annot.text || '');
+        const needsUnicodeCanvas = /[^\x09\x0A\x20-\xFF]/.test(rawText);
+
+        // Full Unicode / Hindi Devanagari shaper via high-DPI Canvas (prevents '?' from pdf-lib WinAnsi limit!)
+        if (needsUnicodeCanvas) {
+          const scale = 2.5;
+          const cw = Math.max(40, Math.round(box.w * scale));
+          const ch = Math.max(24, Math.round(box.h * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          const ctx = canvas.getContext('2d');
+          if (bg && bg !== 'transparent') {
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, cw, ch);
+          }
+          if (annot.borderColor && annot.borderColor !== 'transparent' && annot.borderWidth > 0) {
+            ctx.strokeStyle = annot.borderColor;
+            ctx.lineWidth = annot.borderWidth * scale;
+            ctx.strokeRect(0, 0, cw, ch);
+          }
+          const fs = (annot.fontSize || 14) * scale;
+          const lh = fs * 1.32;
+          ctx.font = `${annot.italic ? 'italic ' : ''}${annot.bold ? '700 ' : '400 '}${fs}px "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Kohinoor Devanagari", "Segoe UI", sans-serif`;
+          ctx.fillStyle = annot.color || '#111827';
+          ctx.textBaseline = 'top';
+          const pad = 4 * scale;
+          const maxW = Math.max(10, cw - pad * 2);
+          const wrappedLines = [];
+          for (const para of rawText.replace(/\r/g, '').split('\n')) {
+            if (!para) { wrappedLines.push(''); continue; }
+            const words = para.split(/(\s+)/);
+            let cur = '';
+            for (const w of words) {
+              const test = cur + w;
+              if (cur && ctx.measureText(test).width > maxW) {
+                wrappedLines.push(cur.trimEnd());
+                cur = w.trimStart();
+              } else {
+                cur = test;
+              }
+            }
+            if (cur) wrappedLines.push(cur);
+          }
+          wrappedLines.forEach((ln, idx) => {
+            let tx = pad;
+            if (annot.align === 'center') tx = Math.max(pad, (cw - ctx.measureText(ln).width) / 2);
+            else if (annot.align === 'right') tx = Math.max(pad, cw - ctx.measureText(ln).width - pad);
+            ctx.fillText(ln, tx, pad + idx * lh);
+          });
+          const pngBytes = dataUrlToUint8Array(canvas.toDataURL('image/png')).bytes;
+          const img = await pdfDoc.embedPng(pngBytes);
+          page.drawImage(img, {
+            x: box.originBL.x, y: box.originBL.y,
+            width: box.w, height: box.h,
+            rotate: rotDeg,
+            opacity,
+          });
+          break;
+        }
+
         if (bg && bg !== 'transparent') {
           page.drawRectangle({
             x: box.originBL.x, y: box.originBL.y,
@@ -822,7 +883,7 @@
         }
         const font = await getFont(annot.fontFamily, annot.bold, annot.italic);
         const fontSize = annot.fontSize || 14;
-        const lines = wrapTextLines(annot.text || '', font, fontSize, box.w - 6);
+        const lines = wrapTextLines(rawText, font, fontSize, box.w - 6);
         const lineHeight = fontSize * 1.25;
         const txtColor = toPdfColor(annot.color || '#111827');
 
