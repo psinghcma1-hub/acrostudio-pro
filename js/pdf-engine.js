@@ -1176,12 +1176,14 @@
         }
       }
 
-      // Embed real invisible searchable OCR text layer (PDF text rendering mode 3 Tr)
+      // Embed real invisible searchable OCR text layer (PDF text rendering mode 3 Tr) for WinAnsi-compatible words
       if (pe.ocrWords && pe.ocrWords.length > 0) {
         const box = visualToPdfRect(outPage, 0, 0, 1, 1);
         outPage.pushOperators(pushGraphicsState(), PDFOperator.of('Tr', [PDFNumber.of(3)]));
         for (const w of pe.ocrWords) {
-          const txt = safeWinAnsi(w.text || w.str || '');
+          const raw = (w.text || w.str || '').trim();
+          if (!raw || !/[\x20-\xFF]/.test(raw) || /[^\x09\x0A\x20-\xFF]/.test(raw)) continue;
+          const txt = safeWinAnsi(raw);
           if (!txt.trim()) continue;
           const fs = Math.max(4, Math.min(72, (w.h || 0.016) * box.visH * 0.85));
           const pt = box.toPdf(w.x, w.y + (w.h || 0.016) * 0.88);
