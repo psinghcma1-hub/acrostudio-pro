@@ -174,66 +174,130 @@
     };
   }
 
+  async function createDedicatedWorker(lang = 'eng', onStatus = null) {
+    if (!global.Tesseract) {
+      onStatus?.('Loading OCR engine...', 0.05);
+      await loadScriptOnce('vendor/tesseract/tesseract.min.js');
+    }
+    const dirHref = global.location.origin + global.location.pathname.replace(/\/[^/]*$/, '/');
+    const base = new URL('vendor/tesseract/', dirHref).href;
+    const isOfflineLang = OFFLINE_LANGS.has(lang);
+    const langPath = isOfflineLang ? (base + 'lang') : 'https://tessdata.projectnaptha.com/4.0.0_fast';
+
+    const worker = await global.Tesseract.createWorker(lang, 1, {
+      workerPath: base + 'worker.min.js',
+      corePath: base,
+      langPath,
+      gzip: true,
+      workerBlobURL: false,
+      logger: (m) => {
+        if (!m || !onStatus) return;
+        const label = m.status ? m.status.replace(/_/g, ' ') : 'Processing...';
+        onStatus(label.charAt(0).toUpperCase() + label.slice(1), typeof m.progress === 'number' ? m.progress : 0);
+      },
+    });
+    try { await worker.setParameters({ preserve_interword_spaces: '1' }); } catch {}
+    return worker;
+  }
+
   async function recognizePages(pageIndices, opts = {}) {
     const { lang = 'eng', dpi = 220, onProgress = null, shouldCancel = null } = opts;
     const state = global.AcroState.state;
-    const results = [];
-    let totalConf = 0;
-    let totalWords = 0;
+    const total = pageIndices.length;
+    const results = new Array(total);
+    const concurrency = total >= 2 ? 2 : 1;
 
-    for (let i = 0; i < pageIndices.length; i++) {
-      if (shouldCancel?.()) break;
-      const pageIdx = pageIndices[i];
-      const pe = state.pages[pageIdx];
-      if (!pe) continue;
-      const src = state.sources.get(pe.sourceId);
+    // Spin up 1 or 2 parallel Tesseract workers for faster multi-page OCR
+    onProgress?.({ phase: `Starting ${concurrency} parallel OCR worker(s)...`, overall: 0.04 });
+    const primary = await ensureWorker(lang, (st, p) => onProgress?.({ phase: st, overall: Math.min(0.12, p * 0.12) }));
+    const workers = [primary];
+    if (concurrency > 1) {
+      try {
+        workers.push(await createDedicatedWorker(lang, null));
+      } catch {
+        // Gracefully stay single-worker on low-memory devices
+      }
+    }
 
-      onProgress?.({
-        phase: `Rendering page ${pageIdx + 1} (${i + 1}/${pageIndices.length})...`,
-        overall: i / pageIndices.length,
-        pageIndex: pageIdx,
-      });
+    let nextIdx = 0;
+    let completed = 0;
 
-      const { canvas, widthPt, heightPt } = await renderPageForOcr(src, pe, dpi);
-      if (shouldCancel?.()) break;
+    async function runWorker(worker) {
+      while (true) {
+        if (shouldCancel?.()) break;
+        const slot = nextIdx++;
+        if (slot >= total) break;
+        const pageIdx = pageIndices[slot];
+        const pe = state.pages[pageIdx];
+        if (!pe) { completed++; continue; }
+        const src = state.sources.get(pe.sourceId);
 
-      const ocr = await recognizeCanvas(canvas, lang, (status, p) => {
         onProgress?.({
-          phase: `Page ${pageIdx + 1}: ${status}`,
-          overall: (i + Math.min(0.99, p)) / pageIndices.length,
+          phase: `Processing page ${pageIdx + 1} (${completed + 1}/${total}) [${workers.length}w]...`,
+          overall: 0.12 + (completed / total) * 0.85,
           pageIndex: pageIdx,
         });
-      });
 
-      // Attach normalized OCR words with estimated fontSizePt to the page for Search, Redact, Edit & Invisible PDF Layer!
-      pe.ocrWords = ocr.words.map((w) => ({
-        ...w,
-        fontSizePt: Math.max(6, Math.min(72, w.h * heightPt * 0.85)),
-        fontName: 'Helvetica',
-      }));
-      pe.ocrText = ocr.text;
-      pe.ocrConfidence = ocr.confidence;
+        const { canvas, heightPt } = await renderPageForOcr(src, pe, dpi);
+        if (shouldCancel?.()) break;
 
-      totalConf += ocr.confidence;
-      totalWords += ocr.words.length;
+        const res = await worker.recognize(canvas);
+        const data = res?.data || {};
+        const cw = canvas.width || 1, ch = canvas.height || 1;
+        const words = [];
+        for (const w of data.words || []) {
+          const txt = (w.text || '').trim();
+          if (!txt || !w.bbox) continue;
+          const x = Math.max(0, w.bbox.x0 / cw);
+          const y = Math.max(0, w.bbox.y0 / ch);
+          const width = Math.min(1 - x, Math.max(0.005, (w.bbox.x1 - w.bbox.x0) / cw));
+          const height = Math.min(1 - y, Math.max(0.008, (w.bbox.y1 - w.bbox.y0) / ch));
+          words.push({
+            text: txt, str: txt, x, y, w: width, h: height,
+            confidence: Math.round(w.confidence || 0),
+            fontSizePt: Math.max(6, Math.min(72, height * heightPt * 0.85)),
+            fontName: 'Helvetica',
+          });
+        }
+        const ocrText = (data.text || '').trim();
+        const ocrConf = Math.round(data.confidence || 0);
+        pe.ocrWords = words;
+        pe.ocrText = ocrText;
+        pe.ocrConfidence = ocrConf;
 
-      results.push({
-        pageIndex: pageIdx,
-        pageUid: pe.uid,
-        text: ocr.text,
-        confidence: ocr.confidence,
-        wordCount: ocr.words.length,
-        words: pe.ocrWords,
-      });
+        results[slot] = {
+          pageIndex: pageIdx, pageUid: pe.uid,
+          text: ocrText, confidence: ocrConf,
+          wordCount: words.length, words,
+        };
+        completed++;
+        onProgress?.({
+          phase: `Completed page ${pageIdx + 1} (${completed}/${total})`,
+          overall: 0.12 + (completed / total) * 0.86,
+          pageIndex: pageIdx,
+        });
+      }
     }
+
+    await Promise.all(workers.map((w) => runWorker(w)));
+
+    // Clean up extra parallel worker (keep primary cached for instant next run)
+    for (let i = 1; i < workers.length; i++) {
+      try { await workers[i].terminate(); } catch {}
+    }
+
+    const valid = results.filter(Boolean);
+    const totalWords = valid.reduce((s, r) => s + r.wordCount, 0);
+    const avgConfidence = valid.length ? Math.round(valid.reduce((s, r) => s + r.confidence, 0) / valid.length) : 0;
 
     onProgress?.({ phase: 'OCR complete!', overall: 1 });
     return {
-      pages: results,
-      avgConfidence: results.length ? Math.round(totalConf / results.length) : 0,
+      pages: valid,
+      avgConfidence,
       totalWords,
-      combinedText: results.map((r) => `--- Page ${r.pageIndex + 1} (${r.confidence}% conf) ---\n${r.text}`).join('\n\n'),
-      markdownText: results.map((r) => `## Page ${r.pageIndex + 1}\n\n${r.text}`).join('\n\n'),
+      workersUsed: workers.length,
+      combinedText: valid.map((r) => `--- Page ${r.pageIndex + 1} (${r.confidence}% conf) ---\n${r.text}`).join('\n\n'),
+      markdownText: valid.map((r) => `## Page ${r.pageIndex + 1}\n\n${r.text}`).join('\n\n'),
     };
   }
 
