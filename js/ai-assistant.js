@@ -31,9 +31,16 @@
 
     const body = `
       <p style="margin:0;color:var(--text-secondary);font-size:12.2px">
-        Powered by <strong>Google Gemini 2.5 Flash</strong> via your secure Supabase Edge Function (<code>gemini-assistant</code>).
-        Requires signing in via <strong>Cloud</strong> and setting <code>GEMINI_API_KEY</code> in Supabase Edge Function Secrets.
+        Powered by <strong>Google Gemini 2.5 Flash</strong>. Uses your secure Supabase Edge Function (<code>gemini-assistant</code>) when signed in via <strong>Cloud</strong>, <em>or</em> your own browser-only Gemini API key below.
       </p>
+      <details style="background:var(--bg-surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px">
+        <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--text-secondary)">Optional: Use my own Gemini API key (stored only in this browser)</summary>
+        <div style="display:flex;gap:6px;margin-top:8px">
+          <input id="ai-byok-key" type="password" class="insp-input" placeholder="Paste Gemini API key (AIza...)" value="${(() => { try { return localStorage.getItem('acrostudio_gemini_key') || ''; } catch { return ''; } })()}" />
+          <button class="mini-btn" id="ai-byok-clear">Clear</button>
+        </div>
+        <div class="form-hint" style="margin-top:4px">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--blue)">aistudio.google.com/apikey</a>. Saved only in your browser localStorage, never uploaded to GitHub.</div>
+      </details>
       <div class="insp-grid-2">
         <div class="form-field">
           <label>AI Action</label>
@@ -74,33 +81,67 @@
       try { await navigator.clipboard.writeText(root.querySelector('#ai-output').value); global.AcroApp?.toast('Copied!', 'success'); } catch {}
     };
 
+    root.querySelector('#ai-byok-clear')?.addEventListener('click', () => {
+      try { localStorage.removeItem('acrostudio_gemini_key'); } catch {}
+      root.querySelector('#ai-byok-key').value = '';
+      global.AcroApp?.toast('Cleared saved browser API key', 'info');
+    });
+
     root.querySelector('#ai-run').onclick = async () => {
-      const sb = global.supabase?.createClient?.(
-        'https://mthxtynnuqojegpvyjce.supabase.co',
-        'sb_publishable_HYLBA_TejQWkDndGY6OqqQ_-CWrPfpV'
-      );
-      const session = sb ? (await sb.auth.getSession()).data?.session : null;
-      if (!session?.access_token) {
-        global.AcroApp?.toast('Please sign in via the Cloud button first!', 'warning');
-        return global.AcroCloud?.openCloudModal();
+      const byokKey = (root.querySelector('#ai-byok-key')?.value || '').trim();
+      if (byokKey) {
+        try { localStorage.setItem('acrostudio_gemini_key', byokKey); } catch {}
       }
 
       const mode = modeSel.value;
+      const targetLang = root.querySelector('#ai-lang').value;
+      const question = root.querySelector('#ai-question').value.trim();
       const runBtn = root.querySelector('#ai-run');
       runBtn.disabled = true;
       runBtn.textContent = 'Thinking...';
 
       try {
-        const reqBody = {
-          mode,
-          targetLang: root.querySelector('#ai-lang').value,
-          question: root.querySelector('#ai-question').value.trim(),
-        };
+        const reqBody = { mode, targetLang, question };
         if (mode === 'vision_ocr') {
           reqBody.imageBase64 = await renderCurrentPagePngBase64();
         } else {
           reqBody.text = await extractActiveDocText();
           if (!reqBody.text.trim()) throw new Error('No text found in PDF. Try "Vision OCR (Handwriting)" mode instead!');
+        }
+
+        // Option A: Browser-only personal Gemini API key (works immediately!)
+        if (byokKey) {
+          const parts = [];
+          if (mode === 'vision_ocr' && reqBody.imageBase64) {
+            parts.push({ text: 'Transcribe ALL printed and handwritten text from this document page accurately (preserve Hindi Devanagari, English, tables, numbers, dates, GSTIN, and amounts). Return only clean formatted text.' });
+            parts.push({ inline_data: { mime_type: 'image/png', data: reqBody.imageBase64 } });
+          } else if (mode === 'translate') {
+            parts.push({ text: `Translate the following PDF content accurately into ${targetLang}:\n\n${reqBody.text.slice(0, 80000)}` });
+          } else if (mode === 'ask') {
+            parts.push({ text: `Answer the user's question based strictly on this PDF content. Answer concisely in the same language as the question.\n\nPDF CONTENT:\n${reqBody.text.slice(0, 80000)}\n\nQUESTION: ${question}` });
+          } else {
+            parts.push({ text: `Provide a crisp, structured summary (Key Points, Important Dates/Amounts, and Action Items) in ${targetLang} of this PDF:\n\n${reqBody.text.slice(0, 80000)}` });
+          }
+          const gRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(byokKey)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts }] }),
+          });
+          const gData = await gRes.json();
+          if (!gRes.ok) throw new Error(gData?.error?.message || `Gemini HTTP ${gRes.status}`);
+          const out = gData?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+          root.querySelector('#ai-out-wrap').hidden = false;
+          root.querySelector('#ai-output').value = out || '(Empty response)';
+          return;
+        }
+
+        // Option B: Secure Supabase Edge Function (requires Cloud sign-in + GEMINI_API_KEY secret in Supabase)
+        const sb = global.supabase?.createClient?.(
+          'https://mthxtynnuqojegpvyjce.supabase.co',
+          'sb_publishable_HYLBA_TejQWkDndGY6OqqQ_-CWrPfpV'
+        );
+        const session = sb ? (await sb.auth.getSession()).data?.session : null;
+        if (!session?.access_token) {
+          throw new Error('Either enter your own Gemini API key above, OR sign in via Cloud to use the Supabase Edge Function.');
         }
 
         const res = await fetch(EDGE_URL, {
