@@ -1,5 +1,5 @@
 /* AcroStudio Pro — Offline-First Service Worker (relative paths for GitHub Pages compatibility) */
-const CACHE_NAME = 'acrostudio-pro-v6';
+const CACHE_NAME = 'acrostudio-pro-v7';
 
 const CORE_ASSETS = [
   './',
@@ -15,6 +15,7 @@ const CORE_ASSETS = [
   './js/modals.js',
   './js/pro-tools.js',
   './js/advanced-tools.js',
+  './js/scanner-tools.js',
   './js/cloud-sync.js',
   './js/app.js',
   './vendor/pdf.min.js',
