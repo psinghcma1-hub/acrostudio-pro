@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AcroStudio Pro — Complete PDF Editor</title>
+  <meta name="description" content="100% private in-browser PDF editor: edit text, annotate, fill forms, e-sign, redact, organize pages, merge, split, compress, watermark & offline OCR." />
+  <meta name="theme-color" content="#e1251b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AcroStudio" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e1251b'/%3E%3Cpath d='M9 24V8h7.2c3.2 0 5.3 1.9 5.3 4.8 0 2.9-2.1 4.9-5.3 4.9H12.4V24H9zm3.4-9.3h3.4c1.4 0 2.3-.7 2.3-1.9 0-1.2-.9-1.9-2.3-1.9h-3.4v3.8z' fill='white'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Application Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-home" class="brand-btn" title="Home / All Tools">
+          <span class="brand-mark">A</span>
+          <span class="brand-name">AcroStudio <span class="brand-pro">PRO</span></span>
+        </button>
+        <div class="topbar-divider"></div>
+        <button id="btn-open" class="tb-btn" title="Open PDF (Ctrl+O)">
+          <i data-lucide="folder-open"></i><span>Open</span>
+        </button>
+        <button id="btn-new-blank" class="tb-btn" title="New Blank PDF">
+          <i data-lucide="file-plus-2"></i><span>New</span>
+        </button>
+        <button id="btn-merge-top" class="tb-btn" title="Combine / Merge PDFs">
+          <i data-lucide="layers"></i><span>Combine</span>
+        </button>
+        <div class="doc-pill" id="doc-pill" hidden>
+          <i data-lucide="file-text" class="doc-pill-icon"></i>
+          <span id="doc-filename" class="doc-filename">Untitled.pdf</span>
+          <span id="doc-dirty-dot" class="dirty-dot" title="Unsaved changes" hidden></span>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <button id="btn-cmd-palette" class="cmd-search-btn" title="Search tools & actions (Ctrl+K)">
+          <i data-lucide="search"></i>
+          <span>Search Acrobat tools, actions...</span>
+          <kbd>Ctrl+K</kbd>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-undo" class="tb-icon-btn" title="Undo (Ctrl+Z)" disabled>
+          <i data-lucide="undo-2"></i>
+        </button>
+        <button id="btn-redo" class="tb-icon-btn" title="Redo (Ctrl+Y)" disabled>
+          <i data-lucide="redo-2"></i>
+        </button>
+        <div class="topbar-divider"></div>
+        <button id="btn-print" class="tb-icon-btn" title="Print PDF (Ctrl+P)" disabled>
+          <i data-lucide="printer"></i>
+        </button>
+        <button id="btn-export-modal" class="tb-btn" title="Export / Convert" disabled>
+          <i data-lucide="share"></i><span>Export</span>
+        </button>
+        <button id="btn-save-pdf" class="tb-btn tb-btn-primary" title="Save / Download PDF (Ctrl+S)" disabled>
+          <i data-lucide="download"></i><span>Save PDF</span>
+        </button>
+        <button id="btn-cloud-sync" class="tb-btn" title="Sign in for Cloud Sync (Supabase)">
+          <i data-lucide="cloud"></i><span>Cloud</span>
+        </button>
+        <button id="btn-lang-toggle" class="tb-btn" title="हिन्दी में बदलें">
+          <i data-lucide="languages"></i><span>हिन्दी</span>
+        </button>
+        <button id="btn-install-pwa" class="tb-btn" title="Install App on Device" hidden>
+          <i data-lucide="smartphone"></i><span>Install</span>
+        </button>
+        <button id="btn-theme" class="tb-icon-btn" title="Toggle Dark / Light Theme">
+          <i data-lucide="sun"></i>
+        </button>
+        <button id="btn-shortcuts" class="tb-icon-btn" title="Keyboard Shortcuts (?)">
+          <i data-lucide="keyboard"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Mode Tabs (Acrobat Pro Ribbon) -->
+    <nav class="mode-bar" id="mode-bar" hidden>
+      <div class="mode-tabs" role="tablist">
+        <button class="mode-tab active" data-mode="comment">
+          <i data-lucide="highlighter"></i><span>Comment</span>
+        </button>
+        <button class="mode-tab" data-mode="edit">
+          <i data-lucide="file-pen-line"></i><span>Edit PDF</span>
+        </button>
+        <button class="mode-tab" data-mode="sign">
+          <i data-lucide="pen-tool"></i><span>Fill &amp; Sign</span>
+        </button>
+        <button class="mode-tab" data-mode="organize">
+          <i data-lucide="layout-grid"></i><span>Organize Pages</span>
+        </button>
+        <button class="mode-tab" data-mode="redact">
+          <i data-lucide="shield-alert"></i><span>Redact &amp; Protect</span>
+        </button>
+        <button class="mode-tab" data-mode="enhance">
+          <i data-lucide="sparkles"></i><span>Enhance &amp; Tools</span>
+        </button>
+      </div>
+
+      <!-- Right quick page navigation inside ribbon -->
+      <div class="ribbon-quick-right">
+        <button id="btn-find-toggle" class="tool-chip" title="Find in PDF (Ctrl+F)">
+          <i data-lucide="search"></i><span>Find</span>
+        </button>
+        <div class="view-mode-group">
+          <button class="tb-icon-btn active" id="btn-view-continuous" title="Continuous Scroll">
+            <i data-lucide="rows-3"></i>
+          </button>
+          <button class="tb-icon-btn" id="btn-view-single" title="Single Page">
+            <i data-lucide="square"></i>
+          </button>
+          <button class="tb-icon-btn" id="btn-view-two" title="Two-Page Spread">
+            <i data-lucide="columns-2"></i>
+          </button>
+        </div>
+        <button id="btn-night-read" class="tb-icon-btn" title="Invert PDF colors (Night Reading)">
+          <i data-lucide="moon-star"></i>
+        </button>
+        <button id="btn-toggle-right" class="tb-icon-btn" title="Toggle Inspector Panel">
+          <i data-lucide="panel-right"></i>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Contextual Sub-Toolbar -->
+    <div class="sub-toolbar" id="sub-toolbar" hidden>
+      <!-- Dynamic tool buttons populated by app.js based on active mode -->
+    </div>
+
+    <!-- Home / Welcome Screen -->
+    <main id="home-screen" class="home-screen">
+      <div class="home-inner">
+        <div class="home-hero">
+          <div class="home-hero-badge">
+            <i data-lucide="shield-check"></i>
+            <span>100% Local &amp; Private — Files never leave your browser</span>
+          </div>
+          <h1>Everything you need to edit PDFs like <span>Acrobat Pro</span></h1>
+          <p>Edit existing text, annotate, sign, fill forms, organize pages, permanently redact sensitive data, watermark, compress, merge, split, and convert — all in one sleek workspace.</p>
+          <div class="home-cta-row">
+            <button id="home-btn-open" class="hero-btn hero-btn-primary">
+              <i data-lucide="upload"></i><span>Open PDF File</span>
+            </button>
+            <button id="home-btn-sample" class="hero-btn hero-btn-secondary">
+              <i data-lucide="sparkles"></i><span>Try Sample Multi-Page PDF</span>
+            </button>
+            <button id="home-btn-blank" class="hero-btn hero-btn-ghost">
+              <i data-lucide="file-plus"></i><span>Blank PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="drop-zone-card" id="home-drop-zone">
+          <i data-lucide="file-up"></i>
+          <div>
+            <strong>Drop PDF, Word, Excel or images here to open</strong>
+            <span>Supports PDF, .docx, .xlsx, .csv, PNG, JPG &amp; WebP — 100% private</span>
+          </div>
+        </div>
+
+        <div class="home-section-label">Quick Tools</div>
+        <div class="tool-card-grid">
+          <button class="tool-card" data-home-action="edit">
+            <span class="tc-icon tc-red"><i data-lucide="file-pen-line"></i></span>
+            <strong>Edit PDF Text &amp; Images</strong>
+            <span>Modify existing text inline, add boxes, images &amp; links</span>
+          </button>
+          <button class="tool-card" data-home-action="combine">
+            <span class="tc-icon tc-blue"><i data-lucide="layers"></i></span>
+            <strong>Combine / Merge PDFs</strong>
+            <span>Join multiple PDFs &amp; images in any custom order</span>
+          </button>
+          <button class="tool-card" data-home-action="split">
+            <span class="tc-icon tc-purple"><i data-lucide="scissors"></i></span>
+            <strong>Split &amp; Extract Pages</strong>
+            <span>Split by range, every N pages, or export to ZIP</span>
+          </button>
+          <button class="tool-card" data-home-action="organize">
+            <span class="tc-icon tc-amber"><i data-lucide="layout-grid"></i></span>
+            <strong>Organize Pages</strong>
+            <span>Drag-reorder, rotate, duplicate, crop, insert &amp; delete</span>
+          </button>
+          <button class="tool-card" data-home-action="sign">
+            <span class="tc-icon tc-green"><i data-lucide="pen-tool"></i></span>
+            <strong>Fill Forms &amp; E-Sign</strong>
+            <span>Draw/type/upload signatures &amp; fill native PDF forms</span>
+          </button>
+          <button class="tool-card" data-home-action="redact">
+            <span class="tc-icon tc-slate"><i data-lucide="shield-alert"></i></span>
+            <strong>Permanent Redact</strong>
+            <span>Search &amp; redact SSNs, emails, text — truly stripped</span>
+          </button>
+          <button class="tool-card" data-home-action="images-to-pdf">
+            <span class="tc-icon tc-cyan"><i data-lucide="images"></i></span>
+            <strong>Images to PDF</strong>
+            <span>Convert JPG/PNG/WebP photos into a print-ready PDF</span>
+          </button>
+          <button class="tool-card" data-home-action="compress">
+            <span class="tc-icon tc-orange"><i data-lucide="minimize-2"></i></span>
+            <strong>Compress &amp; Watermark</strong>
+            <span>Shrink file size, add Bates, headers, footers &amp; stamps</span>
+          </button>
+          <button class="tool-card" data-home-action="ocr">
+            <span class="tc-icon tc-green"><i data-lucide="scan-text"></i></span>
+            <strong>OCR Text Recognition</strong>
+            <span>Convert scans &amp; image PDFs into searchable, editable text</span>
+          </button>
+          <button class="tool-card" data-home-action="converter">
+            <span class="tc-icon tc-blue"><i data-lucide="file-spreadsheet"></i></span>
+            <strong>Word &amp; Excel Converter</strong>
+            <span>Word ↔ PDF, Excel ↔ PDF, Excel → Word &amp; PDF → Excel</span>
+          </button>
+          <button class="tool-card" data-home-action="print-tools">
+            <span class="tc-icon tc-purple"><i data-lucide="layout-template"></i></span>
+            <strong>N-Up, Resize &amp; Grayscale</strong>
+            <span>2/4 pages per sheet, change page size (A4/Letter), B&amp;W toner saver</span>
+          </button>
+          <button class="tool-card" data-home-action="batch">
+            <span class="tc-icon tc-cyan"><i data-lucide="files"></i></span>
+            <strong>Batch Process PDFs</strong>
+            <span>Compress, watermark, B&amp;W, sanitize or convert 50+ PDFs to ZIP</span>
+          </button>
+          <button class="tool-card" data-home-action="compare">
+            <span class="tc-icon tc-red"><i data-lucide="git-compare-arrows"></i></span>
+            <strong>Compare Two PDFs</strong>
+            <span>Visual pixel diff overlay &amp; line-by-line added/removed text diff</span>
+          </button>
+          <button class="tool-card" data-home-action="templates">
+            <span class="tc-icon tc-amber"><i data-lucide="file-badge"></i></span>
+            <strong>Templates &amp; Deskew</strong>
+            <span>Invoice, Resume, Agenda, Letterhead, Grid paper &amp; tilt straighten</span>
+          </button>
+        </div>
+
+        <div id="recent-files-wrap" class="recent-wrap" hidden>
+          <div class="home-section-label">Recent Sessions (Info Only)</div>
+          <div id="recent-files-list" class="recent-list"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Main Editor Workspace -->
+    <div id="workspace" class="workspace" hidden>
+      <!-- Left Sidebar -->
+      <aside class="left-sidebar" id="left-sidebar">
+        <div class="sidebar-rail">
+          <button class="rail-btn active" data-sidepanel="thumbnails" title="Page Thumbnails">
+            <i data-lucide="files"></i>
+          </button>
+          <button class="rail-btn" data-sidepanel="outline" title="Bookmarks / Outline">
+            <i data-lucide="bookmark"></i>
+          </button>
+          <button class="rail-btn" data-sidepanel="comments" title="Comments & Redactions">
+            <i data-lucide="message-square-text"></i>
+            <span class="rail-badge" id="comments-badge" hidden>0</span>
+          </button>
+          <button class="rail-btn" data-sidepanel="search" title="Search Document">
+            <i data-lucide="search"></i>
+          </button>
+          <div class="rail-spacer"></div>
+          <button class="rail-btn" id="btn-collapse-left" title="Collapse Sidebar">
+            <i data-lucide="panel-left-close"></i>
+          </button>
+        </div>
+
+        <div class="sidebar-drawer" id="sidebar-drawer">
+          <!-- Thumbnails Panel -->
+          <div class="sidepanel active" id="panel-thumbnails">
+            <div class="sidepanel-header">
+              <span>Pages</span>
+              <div class="sidepanel-actions">
+                <button id="thumb-add-blank" class="mini-icon-btn" title="Insert Blank Page">
+                  <i data-lucide="file-plus"></i>
+                </button>
+                <button id="thumb-insert-pdf" class="mini-icon-btn" title="Insert Pages from PDF">
+                  <i data-lucide="file-input"></i>
+                </button>
+                <button id="thumb-open-grid" class="mini-icon-btn" title="Open Full Organize Grid">
+                  <i data-lucide="maximize-2"></i>
+                </button>
+              </div>
+            </div>
+            <div class="thumbnails-list" id="thumbnails-list"></div>
+          </div>
+
+          <!-- Outline Panel -->
+          <div class="sidepanel" id="panel-outline">
+            <div class="sidepanel-header">
+              <span>Bookmarks</span>
+              <button id="btn-edit-bookmarks" class="mini-icon-btn" title="Add / Edit Bookmarks">
+                <i data-lucide="plus"></i>
+              </button>
+            </div>
+            <div class="sidepanel-body" id="outline-list">
+              <div class="empty-hint">No bookmarks found in this PDF.</div>
+            </div>
+          </div>
+
+          <!-- Comments & Annotations Panel -->
+          <div class="sidepanel" id="panel-comments">
+            <div class="sidepanel-header">
+              <span>Annotations</span>
+              <button id="btn-clear-page-annots" class="text-btn-sm" title="Clear annotations on current page">Clear page</button>
+            </div>
+            <div class="comment-filter-row">
+              <select id="comment-filter" class="compact-select">
+                <option value="all">All Types</option>
+                <option value="note">Sticky Notes</option>
+                <option value="redact">Redactions</option>
+                <option value="text">Text / Edits</option>
+                <option value="markup">Highlights &amp; Ink</option>
+                <option value="sign">Signatures &amp; Stamps</option>
+              </select>
+            </div>
+            <div class="sidepanel-body" id="comments-list">
+              <div class="empty-hint">No annotations yet. Pick a tool above to annotate this PDF.</div>
+            </div>
+          </div>
+
+          <!-- Search Panel -->
+          <div class="sidepanel" id="panel-search">
+            <div class="sidepanel-header"><span>Find in Document</span></div>
+            <div class="sidepanel-search-box">
+              <div class="search-input-wrap">
+                <i data-lucide="search"></i>
+                <input id="search-input" type="text" placeholder="Search text..." />
+                <button id="search-clear" class="mini-icon-btn" title="Clear" hidden>
+                  <i data-lucide="x"></i>
+                </button>
+              </div>
+              <div class="search-options-row">
+                <label class="chk-sm"><input type="checkbox" id="search-case" /> Match case</label>
+                <span id="search-count" class="muted-sm"></span>
+              </div>
+              <div class="search-nav-row">
+                <button id="search-prev" class="mini-btn" disabled><i data-lucide="chevron-up"></i> Prev</button>
+                <button id="search-next" class="mini-btn" disabled>Next <i data-lucide="chevron-down"></i></button>
+                <button id="search-redact-all" class="mini-btn mini-btn-danger" disabled title="Mark every search match for permanent redaction">
+                  <i data-lucide="shield-alert"></i> Redact All
+                </button>
+              </div>
+            </div>
+            <div class="sidepanel-body" id="search-results-list">
+              <div class="empty-hint">Enter text to search across all pages.</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Floating Expand Left button when collapsed -->
+      <button id="btn-expand-left" class="float-expand-left" title="Show Sidebar" hidden>
+        <i data-lucide="panel-left-open"></i>
+      </button>
+
+      <!-- Central PDF Viewport -->
+      <section class="viewport-wrap" id="viewport-wrap">
+        <!-- Quick Find Bar -->
+        <div class="find-bar" id="find-bar" hidden>
+          <i data-lucide="search"></i>
+          <input id="find-bar-input" type="text" placeholder="Find in PDF..." />
+          <span id="find-bar-count" class="muted-sm">0/0</span>
+          <button id="find-bar-prev" class="mini-icon-btn" title="Previous (Shift+Enter)"><i data-lucide="chevron-up"></i></button>
+          <button id="find-bar-next" class="mini-icon-btn" title="Next (Enter)"><i data-lucide="chevron-down"></i></button>
+          <button id="find-bar-close" class="mini-icon-btn" title="Close (Esc)"><i data-lucide="x"></i></button>
+        </div>
+
+        <!-- Notice Banner for Pending Redactions / Active Watermarks / Crop -->
+        <div class="context-banner" id="context-banner" hidden></div>
+
+        <!-- Scrollable Page Container -->
+        <div class="pdf-viewport" id="pdf-viewport">
+          <div class="pages-container" id="pages-container"></div>
+        </div>
+
+        <!-- Organize Pages Full Grid View -->
+        <div class="organize-view" id="organize-view" hidden>
+          <div class="organize-toolbar">
+            <div class="org-group">
+              <span id="org-selected-count" class="org-pill">0 selected</span>
+              <button class="mini-btn" id="org-select-all">All</button>
+              <button class="mini-btn" id="org-select-odd">Odd</button>
+              <button class="mini-btn" id="org-select-even">Even</button>
+              <button class="mini-btn" id="org-select-invert">Invert</button>
+              <button class="mini-btn" id="org-select-none">None</button>
+            </div>
+            <div class="org-group">
+              <button class="mini-btn" id="org-rotate-left" title="Rotate Selected Left"><i data-lucide="rotate-ccw"></i> Left</button>
+              <button class="mini-btn" id="org-rotate-right" title="Rotate Selected Right"><i data-lucide="rotate-cw"></i> Right</button>
+              <button class="mini-btn" id="org-duplicate" title="Duplicate Selected"><i data-lucide="copy"></i> Duplicate</button>
+              <button class="mini-btn" id="org-extract" title="Extract Selected as New PDF"><i data-lucide="file-output"></i> Extract</button>
+              <button class="mini-btn mini-btn-danger" id="org-delete" title="Delete Selected"><i data-lucide="trash-2"></i> Delete</button>
+            </div>
+            <div class="org-group">
+              <button class="mini-btn" id="org-insert-blank"><i data-lucide="file-plus"></i> Blank</button>
+              <button class="mini-btn" id="org-insert-pdf"><i data-lucide="file-input"></i> Insert PDF</button>
+              <button class="mini-btn" id="org-reverse"><i data-lucide="arrow-up-down"></i> Reverse</button>
+              <button class="mini-btn" id="org-split"><i data-lucide="scissors"></i> Split</button>
+              <button class="mini-btn mini-btn-primary" id="org-done"><i data-lucide="check"></i> Done</button>
+            </div>
+          </div>
+          <div class="organize-hint">Drag any page card to reorder • Click to select • Shift+Click range • Double-click to open page</div>
+          <div class="organize-grid" id="organize-grid"></div>
+        </div>
+      </section>
+
+      <!-- Right Properties / Inspector Panel -->
+      <aside class="right-sidebar" id="right-sidebar">
+        <div class="inspector-header">
+          <span id="inspector-title">Properties</span>
+          <button id="btn-close-right" class="mini-icon-btn" title="Close Inspector">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="inspector-body" id="inspector-body">
+          <!-- Populated dynamically based on active tool / selected object -->
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <footer class="statusbar" id="statusbar" hidden>
+      <div class="status-left">
+        <button id="btn-prev-page" class="sb-icon-btn" title="Previous Page (PageUp)"><i data-lucide="chevron-left"></i></button>
+        <div class="page-jump">
+          <input id="page-num-input" type="number" min="1" value="1" />
+          <span>/ <span id="page-count-label">1</span></span>
+        </div>
+        <button id="btn-next-page" class="sb-icon-btn" title="Next Page (PageDown)"><i data-lucide="chevron-right"></i></button>
+        <span class="sb-sep"></span>
+        <span id="status-page-size" class="sb-meta">—</span>
+        <span class="sb-sep"></span>
+        <span id="status-tool-label" class="sb-meta">Select Tool</span>
+      </div>
+
+      <div class="status-center">
+        <span id="status-badge-privacy" class="sb-privacy"><i data-lucide="lock"></i> Local Processing</span>
+        <span id="status-effects-label" class="sb-effects"></span>
+      </div>
+
+      <div class="status-right">
+        <button id="btn-fit-page" class="sb-text-btn" title="Fit Whole Page">Fit Page</button>
+        <button id="btn-fit-width" class="sb-text-btn" title="Fit Page Width">Fit Width</button>
+        <span class="sb-sep"></span>
+        <button id="btn-zoom-out" class="sb-icon-btn" title="Zoom Out (Ctrl+-)"><i data-lucide="minus"></i></button>
+        <input id="zoom-slider" type="range" min="25" max="300" step="5" value="100" />
+        <button id="btn-zoom-in" class="sb-icon-btn" title="Zoom In (Ctrl++)"><i data-lucide="plus"></i></button>
+        <select id="zoom-select" class="zoom-select">
+          <option value="0.5">50%</option>
+          <option value="0.75">75%</option>
+          <option value="1" selected>100%</option>
+          <option value="1.25">125%</option>
+          <option value="1.5">150%</option>
+          <option value="2">200%</option>
+          <option value="2.5">250%</option>
+          <option value="3">300%</option>
+        </select>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Global Drag Overlay -->
+  <div id="global-drop-overlay" class="global-drop-overlay" hidden>
+    <div class="drop-box">
+      <i data-lucide="file-up"></i>
+      <h2>Drop PDF or Image</h2>
+      <p>Drop a PDF to open it (or insert pages), or drop an image to place on the current page</p>
+    </div>
+  </div>
+
+  <!-- Hidden File Inputs -->
+  <input id="file-input-pdf" type="file" accept=".pdf,application/pdf" hidden />
+  <input id="file-input-insert-pdf" type="file" accept=".pdf,application/pdf" multiple hidden />
+  <input id="file-input-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden />
+  <input id="file-input-images-multi" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
+  <input id="file-input-merge" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp" multiple hidden />
+
+  <!-- Modal Root -->
+  <div id="modal-root" class="modal-root" hidden></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-overlay" class="loading-overlay" hidden>
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <div id="loading-text">Processing PDF...</div>
+    </div>
+  </div>
+
+  <!-- Local Offline Vendor Libraries -->
+  <script src="vendor/pdf.min.js"></script>
+  <script src="vendor/pdf-lib.min.js"></script>
+  <script src="vendor/jszip.min.js"></script>
+  <script src="vendor/mammoth.browser.min.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="vendor/qrious.min.js"></script>
+  <script src="vendor/supabase.min.js"></script>
+  <script src="vendor/lucide.min.js"></script>
+
+  <!-- App Modules -->
+  <script src="js/state.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/pdf-engine.js"></script>
+  <script src="js/office-converter.js"></script>
+  <script src="js/ocr-engine.js"></script>
+  <script src="js/canvas-editor.js"></script>
+  <script src="js/modals.js"></script>
+  <script src="js/pro-tools.js"></script>
+  <script src="js/advanced-tools.js"></script>
+  <script src="js/cloud-sync.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
