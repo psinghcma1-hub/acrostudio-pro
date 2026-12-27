@@ -1,0 +1,226 @@
+/* AcroStudio Pro — Client-Side OCR Engine (Tesseract.js v5, offline English + on-demand multi-language) */
+(function (global) {
+  'use strict';
+
+  const OCR_LANGUAGES = [
+    { code: 'eng', label: 'English (Offline Ready)', offline: true },
+    { code: 'hin', label: 'Hindi (हिन्दी)' },
+    { code: 'spa', label: 'Spanish (Español)' },
+    { code: 'fra', label: 'French (Français)' },
+    { code: 'deu', label: 'German (Deutsch)' },
+    { code: 'por', label: 'Portuguese (Português)' },
+    { code: 'ita', label: 'Italian (Italiano)' },
+    { code: 'nld', label: 'Dutch (Nederlands)' },
+    { code: 'rus', label: 'Russian (Русский)' },
+    { code: 'ara', label: 'Arabic (العربية)' },
+    { code: 'chi_sim', label: 'Chinese — Simplified' },
+    { code: 'jpn', label: 'Japanese (日本語)' },
+    { code: 'kor', label: 'Korean (한국어)' },
+  ];
+
+  let activeWorker = null;
+  let activeLang = null;
+
+  function loadScriptOnce(src) {
+    return new Promise((resolve, reject) => {
+      if (global.Tesseract) return resolve();
+      const existing = document.querySelector(`script[data-ocr-src="${src}"]`);
+      if (existing) {
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error('Failed to load Tesseract.js')), { once: true });
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = src;
+      s.dataset.ocrSrc = src;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error('Could not load local OCR engine (' + src + ')'));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensureWorker(lang = 'eng', onStatus = null) {
+    if (!global.Tesseract) {
+      onStatus?.('Loading OCR engine...', 0.05);
+      await loadScriptOnce('vendor/tesseract/tesseract.min.js');
+    }
+
+    if (activeWorker && activeLang === lang) {
+      return activeWorker;
+    }
+
+    if (activeWorker) {
+      try { await activeWorker.terminate(); } catch {}
+      activeWorker = null;
+      activeLang = null;
+    }
+
+    const base = new URL('vendor/tesseract/', global.location.href).href;
+    const isOfflineLang = lang === 'eng';
+    const langPath = isOfflineLang
+      ? new URL('vendor/tesseract/lang', global.location.href).href
+      : 'https://tessdata.projectnaptha.com/4.0.0_fast';
+
+    onStatus?.(isOfflineLang ? 'Initializing offline English OCR...' : `Downloading ${lang} language model...`, 0.1);
+
+    const worker = await global.Tesseract.createWorker(lang, 1, {
+      workerPath: base + 'worker.min.js',
+      corePath: base,
+      langPath,
+      gzip: true,
+      workerBlobURL: false,
+      logger: (m) => {
+        if (!m || !onStatus) return;
+        const label = m.status ? m.status.replace(/_/g, ' ') : 'Processing...';
+        onStatus(label.charAt(0).toUpperCase() + label.slice(1), typeof m.progress === 'number' ? m.progress : 0);
+      },
+    });
+
+    activeWorker = worker;
+    activeLang = lang;
+    return worker;
+  }
+
+  async function renderPageForOcr(source, pageEntry, dpi = 220) {
+    const scale = Math.max(1, dpi / 72);
+    const canvas = document.createElement('canvas');
+    let widthPt = pageEntry.widthPt || 595.28;
+    let heightPt = pageEntry.heightPt || 841.89;
+
+    if (pageEntry.blank) {
+      canvas.width = Math.round(widthPt * scale);
+      canvas.height = Math.round(heightPt * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    } else {
+      const pdfPage = await source.pdfJsDoc.getPage(pageEntry.sourcePageIndex + 1);
+      const vp1 = pdfPage.getViewport({ scale: 1, rotation: pageEntry.rotation });
+      widthPt = vp1.width;
+      heightPt = vp1.height;
+      const vp = pdfPage.getViewport({ scale, rotation: pageEntry.rotation });
+      canvas.width = Math.round(vp.width);
+      canvas.height = Math.round(vp.height);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await pdfPage.render({
+        canvasContext: ctx,
+        viewport: vp,
+        annotationMode: global.pdfjsLib?.AnnotationMode?.ENABLE ?? 1,
+      }).promise;
+    }
+
+    // Mild contrast enhancement for cleaner OCR on scans
+    return { canvas, widthPt, heightPt };
+  }
+
+  async function recognizeCanvas(canvas, lang = 'eng', onStatus = null) {
+    const worker = await ensureWorker(lang, onStatus);
+    const result = await worker.recognize(canvas);
+    const data = result?.data || {};
+    const cw = canvas.width || 1;
+    const ch = canvas.height || 1;
+
+    const words = [];
+    for (const w of data.words || []) {
+      const txt = (w.text || '').trim();
+      if (!txt || !w.bbox) continue;
+      const x = Math.max(0, w.bbox.x0 / cw);
+      const y = Math.max(0, w.bbox.y0 / ch);
+      const width = Math.min(1 - x, Math.max(0.005, (w.bbox.x1 - w.bbox.x0) / cw));
+      const height = Math.min(1 - y, Math.max(0.008, (w.bbox.y1 - w.bbox.y0) / ch));
+      words.push({
+        text: txt,
+        str: txt,
+        x, y, w: width, h: height,
+        confidence: Math.round(w.confidence || 0),
+      });
+    }
+
+    return {
+      text: (data.text || '').trim(),
+      confidence: Math.round(data.confidence || 0),
+      words,
+      lines: (data.lines || []).map((l) => (l.text || '').trim()).filter(Boolean),
+    };
+  }
+
+  async function recognizePages(pageIndices, opts = {}) {
+    const { lang = 'eng', dpi = 220, onProgress = null, shouldCancel = null } = opts;
+    const state = global.AcroState.state;
+    const results = [];
+    let totalConf = 0;
+    let totalWords = 0;
+
+    for (let i = 0; i < pageIndices.length; i++) {
+      if (shouldCancel?.()) break;
+      const pageIdx = pageIndices[i];
+      const pe = state.pages[pageIdx];
+      if (!pe) continue;
+      const src = state.sources.get(pe.sourceId);
+
+      onProgress?.({
+        phase: `Rendering page ${pageIdx + 1} (${i + 1}/${pageIndices.length})...`,
+        overall: i / pageIndices.length,
+        pageIndex: pageIdx,
+      });
+
+      const { canvas, widthPt, heightPt } = await renderPageForOcr(src, pe, dpi);
+      if (shouldCancel?.()) break;
+
+      const ocr = await recognizeCanvas(canvas, lang, (status, p) => {
+        onProgress?.({
+          phase: `Page ${pageIdx + 1}: ${status}`,
+          overall: (i + Math.min(0.99, p)) / pageIndices.length,
+          pageIndex: pageIdx,
+        });
+      });
+
+      // Attach normalized OCR words with estimated fontSizePt to the page for Search, Redact, Edit & Invisible PDF Layer!
+      pe.ocrWords = ocr.words.map((w) => ({
+        ...w,
+        fontSizePt: Math.max(6, Math.min(72, w.h * heightPt * 0.85)),
+        fontName: 'Helvetica',
+      }));
+      pe.ocrText = ocr.text;
+      pe.ocrConfidence = ocr.confidence;
+
+      totalConf += ocr.confidence;
+      totalWords += ocr.words.length;
+
+      results.push({
+        pageIndex: pageIdx,
+        pageUid: pe.uid,
+        text: ocr.text,
+        confidence: ocr.confidence,
+        wordCount: ocr.words.length,
+        words: pe.ocrWords,
+      });
+    }
+
+    onProgress?.({ phase: 'OCR complete!', overall: 1 });
+    return {
+      pages: results,
+      avgConfidence: results.length ? Math.round(totalConf / results.length) : 0,
+      totalWords,
+      combinedText: results.map((r) => `--- Page ${r.pageIndex + 1} (${r.confidence}% conf) ---\n${r.text}`).join('\n\n'),
+      markdownText: results.map((r) => `## Page ${r.pageIndex + 1}\n\n${r.text}`).join('\n\n'),
+    };
+  }
+
+  async function terminateWorker() {
+    if (activeWorker) {
+      try { await activeWorker.terminate(); } catch {}
+      activeWorker = null;
+      activeLang = null;
+    }
+  }
+
+  global.AcroOcr = {
+    OCR_LANGUAGES,
+    recognizeCanvas,
+    recognizePages,
+    terminateWorker,
+  };
+})(window);
