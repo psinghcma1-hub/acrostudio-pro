@@ -291,6 +291,7 @@
       <div class="st-sep"></div>
       <div class="st-group">
         <button class="st-btn st-btn-action" id="st-integrity"><i data-lucide="shield-check"></i><span>SHA-256 Seal</span></button>
+        <button class="st-btn" id="st-preflight"><i data-lucide="clipboard-check"></i><span>Preflight</span></button>
         <button class="st-btn" id="st-edit-meta"><i data-lucide="file-key-2"></i><span>Metadata &amp; Sanitize</span></button>
       </div>
     `,
@@ -393,6 +394,7 @@
     $('#st-qr-edit')?.addEventListener('click', () => global.AcroAdvanced?.openQrCodeModal());
     $('#st-form-builder')?.addEventListener('click', () => global.AcroAdvanced?.openFormBuilderModal());
     $('#st-integrity')?.addEventListener('click', () => global.AcroAdvanced?.openIntegrityModal());
+    $('#st-preflight')?.addEventListener('click', () => global.AcroPreflight?.openPreflightModal());
     $('#st-converter')?.addEventListener('click', () => Modals.openConverterHubModal());
     $('#st-print-tools')?.addEventListener('click', () => Modals.openPrintToolsModal());
     $('#st-batch')?.addEventListener('click', () => global.AcroProTools?.openBatchModal());
@@ -1103,6 +1105,7 @@
       { label: 'Apply Watermark', group: 'Enhance', icon: 'droplets', run: () => Modals.openWatermarkModal() },
       { label: 'Headers, Footers & Bates Numbering', group: 'Enhance', icon: 'panel-top', run: () => Modals.openHeaderFooterModal() },
       { label: 'Page Background Color', group: 'Enhance', icon: 'palette', run: () => Modals.openBackgroundModal() },
+      { label: 'Accessibility & Print Preflight Checker', group: 'Protect', icon: 'clipboard-check', run: () => global.AcroPreflight?.openPreflightModal() },
       { label: 'Camera Document Scanner (Scan → Magic B&W → PDF)', group: 'Scan', icon: 'camera', run: () => global.AcroScanner?.openCameraScannerModal() },
       { label: 'GST & Invoice Auto-Extractor (→ Excel)', group: 'Tools', icon: 'receipt', run: () => global.AcroScanner?.openInvoiceExtractorModal() },
       { label: 'Cloud Sync & Sign In (Supabase Storage)', group: 'Cloud', icon: 'cloud', run: () => global.AcroCloud?.openCloudModal() },
@@ -1175,6 +1178,7 @@
       else if (act === 'ocr') Modals.openOcrModal();
       else if (act === 'print-tools') Modals.openPrintToolsModal();
       else if (act === 'invoice-extract') global.AcroScanner?.openInvoiceExtractorModal();
+      else if (act === 'preflight') global.AcroPreflight?.openPreflightModal();
     });
 
     // Mode tabs
