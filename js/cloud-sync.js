@@ -124,9 +124,14 @@
           <i data-lucide="cloud-upload"></i> Save Active PDF to Cloud
         </button>
         <button class="mini-btn" id="cl-refresh"><i data-lucide="refresh-cw"></i> Refresh</button>
+        <input id="cl-search" class="insp-input" style="flex:1;min-width:140px" placeholder="Search cloud PDFs..." />
+      </div>
+      <div class="ocr-progress-wrap" style="padding:8px 10px">
+        <div class="ocr-meta-row"><span>Cloud Storage Used</span><strong id="cl-quota-txt">Calculating...</strong></div>
+        <div class="ocr-progress-bar" style="height:6px"><div class="ocr-progress-fill" id="cl-quota-bar" style="width:0%"></div></div>
       </div>
       <div class="insp-title">My Cloud PDFs</div>
-      <div id="cl-list" class="file-list" style="max-height:280px;overflow-y:auto">
+      <div id="cl-list" class="file-list" style="max-height:260px;overflow-y:auto">
         <div class="empty-hint">Loading your cloud documents...</div>
       </div>
     `;
@@ -140,18 +145,16 @@
       Modals.closeModal();
     };
 
-    const loadList = async () => {
+    let cachedDocs = [];
+    const renderRows = () => {
       const listEl = root.querySelector('#cl-list');
-      const { data, error } = await sb.from('documents').select('*').order('updated_at', { ascending: false }).limit(50);
-      if (error) {
-        listEl.innerHTML = `<div class="empty-hint" style="color:#f87171">${esc(error.message)}</div>`;
+      const q = (root.querySelector('#cl-search')?.value || '').trim().toLowerCase();
+      const filtered = cachedDocs.filter((d) => !q || String(d.name || '').toLowerCase().includes(q));
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="empty-hint">${cachedDocs.length ? 'No matching PDFs.' : 'No cloud PDFs saved yet. Click "Save Active PDF to Cloud" above!'}</div>`;
         return;
       }
-      if (!data?.length) {
-        listEl.innerHTML = '<div class="empty-hint">No cloud PDFs saved yet. Click "Save Active PDF to Cloud" above!</div>';
-        return;
-      }
-      listEl.innerHTML = data.map((d) => `
+      listEl.innerHTML = filtered.map((d) => `
         <div class="file-list-item" style="cursor:default">
           <i data-lucide="file-text"></i>
           <div class="file-list-info">
@@ -159,13 +162,15 @@
             <span>${d.page_count}p • ${global.PdfEngine.formatBytes(d.size_bytes)} • ${new Date(d.updated_at).toLocaleDateString()}</span>
           </div>
           <button class="mini-btn" data-clopen="${esc(d.id)}" title="Open in Editor">Open</button>
+          <button class="mini-icon-btn" data-clshare="${esc(d.id)}" title="Copy 24h Share Link"><i data-lucide="share-2"></i></button>
+          <button class="mini-icon-btn" data-clren="${esc(d.id)}" title="Rename"><i data-lucide="pencil"></i></button>
           <button class="mini-icon-btn" data-cldel="${esc(d.id)}" title="Delete from Cloud"><i data-lucide="trash-2"></i></button>
         </div>
       `).join('');
       global.lucide?.createIcons({ nodes: [listEl] });
 
       listEl.querySelectorAll('[data-clopen]').forEach((b) => b.onclick = async () => {
-        const doc = data.find((x) => x.id === b.dataset.clopen);
+        const doc = cachedDocs.find((x) => x.id === b.dataset.clopen);
         if (!doc) return;
         try {
           global.AcroApp?.setLoading(true, `Downloading ${doc.name} from cloud...`);
@@ -181,8 +186,32 @@
         }
       });
 
+      listEl.querySelectorAll('[data-clshare]').forEach((b) => b.onclick = async () => {
+        const doc = cachedDocs.find((x) => x.id === b.dataset.clshare);
+        if (!doc) return;
+        try {
+          const { data: signed, error: sErr } = await sb.storage.from(BUCKET).createSignedUrl(doc.storage_path, 86400);
+          if (sErr) throw sErr;
+          await navigator.clipboard.writeText(signed.signedUrl);
+          global.AcroApp?.toast('24-hour secure share link copied to clipboard!', 'success');
+        } catch (err) {
+          global.AcroApp?.toast('Share link error: ' + err.message, 'error');
+        }
+      });
+
+      listEl.querySelectorAll('[data-clren]').forEach((b) => b.onclick = async () => {
+        const doc = cachedDocs.find((x) => x.id === b.dataset.clren);
+        if (!doc) return;
+        const next = prompt('Rename cloud PDF:', doc.name);
+        if (!next || !next.trim() || next.trim() === doc.name) return;
+        const { error: rErr } = await sb.from('documents').update({ name: next.trim() }).eq('id', doc.id);
+        if (rErr) return global.AcroApp?.toast('Rename failed: ' + rErr.message, 'error');
+        global.AcroApp?.toast('Renamed!', 'success');
+        loadList();
+      });
+
       listEl.querySelectorAll('[data-cldel]').forEach((b) => b.onclick = async () => {
-        const doc = data.find((x) => x.id === b.dataset.cldel);
+        const doc = cachedDocs.find((x) => x.id === b.dataset.cldel);
         if (!doc || !confirm(`Delete "${doc.name}" from Cloud Storage?`)) return;
         await sb.storage.from(BUCKET).remove([doc.storage_path]);
         await sb.from('documents').delete().eq('id', doc.id);
@@ -190,6 +219,25 @@
         loadList();
       });
     };
+
+    const loadList = async () => {
+      const listEl = root.querySelector('#cl-list');
+      const { data, error } = await sb.from('documents').select('*').order('updated_at', { ascending: false }).limit(100);
+      if (error) {
+        listEl.innerHTML = `<div class="empty-hint" style="color:#f87171">${esc(error.message)}</div>`;
+        return;
+      }
+      cachedDocs = data || [];
+      const totalBytes = cachedDocs.reduce((s, d) => s + Number(d.size_bytes || 0), 0);
+      const quotaBytes = 1024 * 1024 * 1024; // 1 GB Supabase free storage tier
+      const pct = Math.min(100, (totalBytes / quotaBytes) * 100);
+      const qt = root.querySelector('#cl-quota-txt');
+      const qb = root.querySelector('#cl-quota-bar');
+      if (qt) qt.textContent = `${global.PdfEngine.formatBytes(totalBytes)} / 1 GB (${cachedDocs.length} file${cachedDocs.length === 1 ? '' : 's'})`;
+      if (qb) qb.style.width = `${Math.max(cachedDocs.length ? 1 : 0, pct)}%`;
+      renderRows();
+    };
+    root.querySelector('#cl-search')?.addEventListener('input', renderRows);
 
     root.querySelector('#cl-refresh').onclick = loadList;
     root.querySelector('#cl-upload').onclick = async () => {
