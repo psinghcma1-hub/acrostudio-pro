@@ -4,7 +4,8 @@
 
   const OCR_LANGUAGES = [
     { code: 'eng', label: 'English (Offline Ready)', offline: true },
-    { code: 'hin', label: 'Hindi (हिन्दी)' },
+    { code: 'hin', label: 'Hindi — हिन्दी (Offline Ready)', offline: true },
+    { code: 'eng+hin', label: 'Hindi + English Mixed (Offline Ready)', offline: true },
     { code: 'spa', label: 'Spanish (Español)' },
     { code: 'fra', label: 'French (Français)' },
     { code: 'deu', label: 'German (Deutsch)' },
@@ -17,6 +18,8 @@
     { code: 'jpn', label: 'Japanese (日本語)' },
     { code: 'kor', label: 'Korean (한국어)' },
   ];
+
+  const OFFLINE_LANGS = new Set(['eng', 'hin', 'eng+hin']);
 
   let activeWorker = null;
   let activeLang = null;
@@ -55,13 +58,19 @@
       activeLang = null;
     }
 
-    const base = new URL('vendor/tesseract/', global.location.href).href;
-    const isOfflineLang = lang === 'eng';
+    const dirHref = global.location.origin + global.location.pathname.replace(/\/[^/]*$/, '/');
+    const base = new URL('vendor/tesseract/', dirHref).href;
+    const isOfflineLang = OFFLINE_LANGS.has(lang);
     const langPath = isOfflineLang
-      ? new URL('vendor/tesseract/lang', global.location.href).href
+      ? (base + 'lang')
       : 'https://tessdata.projectnaptha.com/4.0.0_fast';
 
-    onStatus?.(isOfflineLang ? 'Initializing offline English OCR...' : `Downloading ${lang} language model...`, 0.1);
+    onStatus?.(
+      isOfflineLang
+        ? `Initializing offline OCR (${lang === 'eng+hin' ? 'English + हिन्दी' : lang === 'hin' ? 'हिन्दी' : 'English'})...`
+        : `Downloading ${lang} language model...`,
+      0.1
+    );
 
     const worker = await global.Tesseract.createWorker(lang, 1, {
       workerPath: base + 'worker.min.js',
@@ -75,6 +84,13 @@
         onStatus(label.charAt(0).toUpperCase() + label.slice(1), typeof m.progress === 'number' ? m.progress : 0);
       },
     });
+
+    // Better accuracy for mixed paragraphs, invoices & Hindi Devanagari blocks
+    try {
+      await worker.setParameters({
+        preserve_interword_spaces: '1',
+      });
+    } catch {}
 
     activeWorker = worker;
     activeLang = lang;
@@ -111,7 +127,19 @@
       }).promise;
     }
 
-    // Mild contrast enhancement for cleaner OCR on scans
+    // Contrast enhancement & grayscale normalization for cleaner scans and Devanagari matras
+    try {
+      const ctx = canvas.getContext('2d');
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = img.data;
+      const contrast = 1.28;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const v = Math.max(0, Math.min(255, Math.round((lum - 128) * contrast + 132)));
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      ctx.putImageData(img, 0, 0);
+    } catch {}
     return { canvas, widthPt, heightPt };
   }
 
