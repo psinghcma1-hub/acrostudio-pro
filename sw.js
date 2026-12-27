@@ -1,5 +1,5 @@
 /* AcroStudio Pro — Offline-First Service Worker (relative paths for GitHub Pages compatibility) */
-const CACHE_NAME = 'acrostudio-pro-v5';
+const CACHE_NAME = 'acrostudio-pro-v6';
 
 const CORE_ASSETS = [
   './',
