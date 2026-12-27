@@ -171,7 +171,7 @@
     const all = (re) => [...new Set([...t.matchAll(re)].map((m) => m[0].trim()))];
 
     return {
-      invoice_no: pick(/(?:invoice|inv|bill|challan|receipt)\s*(?:no|num|number|#|:)?\s*[:#-]?\s*([A-Z0-9][A-Z0-9\-\/]{2,24})/i),
+      invoice_no: pick(/(?:invoice|inv|bill|challan|receipt)\s*(?:no\.?|num\.?|number|#)\s*[:#-]?\s*([A-Z0-9][A-Z0-9\-\/]{2,24})/i),
       date: pick(/\b(\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}|\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2})\b/),
       gstin: all(/\b\d{2}[A-Z]{5}\d{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}\b/g).join(', '),
       pan: all(/\b[A-Z]{5}\d{4}[A-Z]\b/g).join(', '),
