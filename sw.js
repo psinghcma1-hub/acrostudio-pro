@@ -1,5 +1,5 @@
 /* AcroStudio Pro — Production Offline-First Service Worker (Network-first app shell, Cache-first heavy vendor binaries) */
-const CACHE_NAME = 'acrostudio-pro-v9';
+const CACHE_NAME = 'acrostudio-pro-v10';
 
 const CORE_ASSETS = [
   './',
@@ -17,6 +17,7 @@ const CORE_ASSETS = [
   './js/advanced-tools.js',
   './js/scanner-tools.js',
   './js/preflight-checker.js',
+  './js/ai-assistant.js',
   './js/cloud-sync.js',
   './js/app.js',
   './vendor/pdf.min.js',
