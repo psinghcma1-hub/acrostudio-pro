@@ -1474,20 +1474,73 @@
     };
   }
 
-  /* ===================== 18. All-in-One Office Converter Hub (Word ↔ PDF, Excel ↔ PDF, Excel → Word) ===================== */
+  /* ===================== 18. All-in-One Office & Image Converter Hub ===================== */
   function openConverterHubModal(initialTab = 'word2pdf', initialFile = null) {
     let activeTab = initialTab;
     let wordFile = null;
     let excelFile = null;
     let excelSheets = [];
+    let hubImages = []; // [{ name, dataUrl }]
 
     const body = `
-      <div class="modal-tabs" style="flex-wrap:wrap">
-        <button class="modal-tab" data-ctab="word2pdf">Word → PDF</button>
-        <button class="modal-tab" data-ctab="pdf2word">PDF → Word</button>
+      <div class="modal-tabs" style="flex-wrap:wrap;gap:4px">
+        <button class="modal-tab" data-ctab="img2pdf">Image → PDF</button>
+        <button class="modal-tab" data-ctab="pdf2img">PDF → Image</button>
+        <button class="modal-tab" data-ctab="excel2img">Excel → Image</button>
         <button class="modal-tab" data-ctab="excel2pdf">Excel → PDF</button>
         <button class="modal-tab" data-ctab="excel2word">Excel → Word</button>
         <button class="modal-tab" data-ctab="pdf2excel">PDF → Excel</button>
+        <button class="modal-tab" data-ctab="word2pdf">Word → PDF</button>
+        <button class="modal-tab" data-ctab="pdf2word">PDF → Word</button>
+      </div>
+
+      <!-- Image to PDF -->
+      <div id="conv-pane-img2pdf" class="conv-pane" hidden>
+        <div class="drop-zone-card" id="ci-drop" style="margin:0;padding:16px">
+          <i data-lucide="image"></i>
+          <div><strong id="ci-file-label">Select one or more images (JPG, PNG, WebP)</strong><span>Combine photos or scanned pages into a clean multi-page PDF — then edit or run OCR</span></div>
+        </div>
+        <input id="ci-input" type="file" accept="image/*" multiple hidden />
+        <div id="ci-preview-list" class="muted-sm" style="margin-top:8px">No images selected yet.</div>
+        <div class="insp-grid-2" style="margin-top:10px">
+          <div class="form-field"><label>Page Size</label><select id="ci-size" class="insp-select"><option value="A4" selected>A4</option><option value="Letter">US Letter</option><option value="fit">Fit to Image</option></select></div>
+          <div class="form-field"><label>Orientation</label><select id="ci-orient" class="insp-select"><option value="portrait" selected>Portrait</option><option value="landscape">Landscape</option></select></div>
+        </div>
+        <div class="insp-grid-2" style="margin-top:8px">
+          <button class="mini-btn" id="ci-dl" disabled><i data-lucide="download"></i> Convert &amp; Download PDF</button>
+          <button class="mini-btn mini-btn-primary" id="ci-open" disabled><i data-lucide="folder-open"></i> Convert &amp; Open in Editor</button>
+        </div>
+      </div>
+
+      <!-- PDF to Image -->
+      <div id="conv-pane-pdf2img" class="conv-pane" hidden>
+        <p style="margin:0;color:var(--text-secondary);font-size:12.5px">
+          Exports pages of the active PDF (including all your edits, text, signatures &amp; highlights) as crisp <strong>PNG, JPG, or WebP</strong> images. Multiple pages download automatically as a <strong>.ZIP</strong>.
+        </p>
+        <div class="muted-sm">${state.hasDoc ? `Active PDF: <strong>${esc(state.fileName)}</strong> (${state.pages.length} page(s))` : 'No PDF open yet — open a PDF first (or click Try Sample PDF).'}</div>
+        <div class="insp-grid-3" style="margin-top:10px">
+          <div class="form-field"><label>Format</label><select id="cp2i-fmt" class="insp-select"><option value="png" selected>PNG (Lossless)</option><option value="jpg">JPG (Smaller)</option><option value="webp">WebP (Modern)</option></select></div>
+          <div class="form-field"><label>Quality (DPI)</label><select id="cp2i-dpi" class="insp-select"><option value="120">120 DPI (Web)</option><option value="180" selected>180 DPI (Sharp)</option><option value="300">300 DPI (Print)</option></select></div>
+          <div class="form-field"><label>Pages</label><select id="cp2i-scope" class="insp-select"><option value="all" selected>All Pages</option><option value="current">Current Page (${state.currentPageIndex + 1})</option></select></div>
+        </div>
+        <button class="mini-btn mini-btn-primary" id="cp2i-go" style="margin-top:8px" ${state.hasDoc ? '' : 'disabled'}><i data-lucide="image"></i> Export PDF to Image(s)</button>
+      </div>
+
+      <!-- Excel to Image -->
+      <div id="conv-pane-excel2img" class="conv-pane" hidden>
+        <div class="drop-zone-card" id="cei-drop" style="margin:0;padding:16px">
+          <i data-lucide="image"></i>
+          <div><strong id="cei-file-label">Select an Excel (.xlsx, .xls) or .CSV file</strong><span>Renders crisp styled worksheet tables directly to PNG/JPG/WebP images (multi-sheet → ZIP, Hindi/Unicode ready)</span></div>
+        </div>
+        <div class="insp-grid-2" style="margin-top:10px">
+          <div class="form-field"><label>Worksheet</label><select id="cei-sheet" class="insp-select"><option value="__ALL__">All Sheets</option></select></div>
+          <div class="form-field"><label>Orientation</label><select id="cei-orient" class="insp-select"><option value="landscape" selected>Landscape (Best for tables)</option><option value="portrait">Portrait</option></select></div>
+        </div>
+        <div class="insp-grid-2" style="margin-top:8px">
+          <div class="form-field"><label>Image Format</label><select id="cei-fmt" class="insp-select"><option value="png" selected>PNG (Crisp Text)</option><option value="jpg">JPG (Smaller)</option><option value="webp">WebP</option></select></div>
+          <div class="form-field"><label>Resolution</label><select id="cei-dpi" class="insp-select"><option value="144">144 DPI (Standard)</option><option value="180" selected>180 DPI (High)</option><option value="240">240 DPI (Ultra Sharp)</option></select></div>
+        </div>
+        <button class="mini-btn mini-btn-primary" id="cei-go" style="margin-top:10px" disabled><i data-lucide="download"></i> Convert Excel to Image(s)</button>
       </div>
 
       <!-- Word to PDF -->
@@ -1589,7 +1642,59 @@
     root.querySelector('#cw-dl').onclick = () => runWord2Pdf(false);
     root.querySelector('#cw-open').onclick = () => runWord2Pdf(true);
 
-    // Load Excel file (shared between Excel→PDF and Excel→Word!)
+    // Load Images (Image → PDF)
+    const ciInput = root.querySelector('#ci-input');
+    root.querySelector('#ci-drop').onclick = () => ciInput.click();
+    ciInput.onchange = async () => {
+      const files = [...(ciInput.files || [])].filter((f) => /^image\//i.test(f.type));
+      if (!files.length) return;
+      for (const f of files) {
+        const dataUrl = await new Promise((res, rej) => {
+          const fr = new FileReader();
+          fr.onload = () => res(fr.result);
+          fr.onerror = rej;
+          fr.readAsDataURL(f);
+        });
+        hubImages.push({ name: f.name, dataUrl });
+      }
+      root.querySelector('#ci-file-label').textContent = `${hubImages.length} image(s) selected`;
+      root.querySelector('#ci-preview-list').textContent = hubImages.map((im) => im.name).slice(0, 6).join(', ') + (hubImages.length > 6 ? ` +${hubImages.length - 6} more` : '');
+      root.querySelector('#ci-dl').disabled = false;
+      root.querySelector('#ci-open').disabled = false;
+    };
+    const runImg2Pdf = async (openInEditor) => {
+      if (!hubImages.length) return;
+      try {
+        global.AcroApp?.setLoading(true, `Building PDF from ${hubImages.length} image(s)...`);
+        const bytes = await global.PdfEngine.createPdfFromImages(hubImages, {
+          pageSize: root.querySelector('#ci-size').value,
+          orientation: root.querySelector('#ci-orient').value,
+          margin: 18,
+        });
+        const outName = (hubImages[0].name.replace(/\.[^.]+$/, '') || 'images') + '.pdf';
+        if (openInEditor) { closeModal(); await global.AcroApp?.loadPdfBytes(bytes, outName); }
+        else { downloadBlob(new Blob([bytes], { type: 'application/pdf' }), outName); global.AcroApp?.toast(`Saved ${outName}`, 'success'); }
+      } catch (err) { global.AcroApp?.toast('Image→PDF failed: ' + err.message, 'error'); }
+      finally { global.AcroApp?.setLoading(false); }
+    };
+    root.querySelector('#ci-dl').onclick = () => runImg2Pdf(false);
+    root.querySelector('#ci-open').onclick = () => runImg2Pdf(true);
+
+    // PDF → Image
+    root.querySelector('#cp2i-go').onclick = async () => {
+      try {
+        const fmt = root.querySelector('#cp2i-fmt').value;
+        const dpi = parseInt(root.querySelector('#cp2i-dpi').value, 10) || 180;
+        const scope = root.querySelector('#cp2i-scope').value;
+        const idxs = scope === 'current' ? [state.currentPageIndex] : state.pages.map((_, i) => i);
+        global.AcroApp?.setLoading(true, `Rendering ${idxs.length} page(s) to ${fmt.toUpperCase()}...`);
+        await global.PdfEngine.exportPagesAsImages(state.pages, state.sources, { format: fmt, dpi, quality: 0.92, pageIndices: idxs });
+        global.AcroApp?.toast(`Exported ${idxs.length} ${fmt.toUpperCase()} image(s)!`, 'success');
+      } catch (err) { global.AcroApp?.toast('PDF→Image failed: ' + err.message, 'error'); }
+      finally { global.AcroApp?.setLoading(false); }
+    };
+
+    // Load Excel file (shared between Excel→PDF, Excel→Image, and Excel→Word!)
     const setExcelFile = async (f) => {
       excelFile = f;
       try {
@@ -1598,18 +1703,40 @@
         const optHtml = `<option value="__ALL__">All Sheets (${excelSheets.length})</option>` +
           excelSheets.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
         root.querySelector('#ce-sheet').innerHTML = optHtml;
+        root.querySelector('#cei-sheet').innerHTML = optHtml;
         root.querySelector('#cew-sheet').innerHTML = optHtml;
-        root.querySelector('#ce-file-label').textContent = `${f.name} (${excelSheets.length} sheet(s), ${formatBytes(f.size)})`;
-        root.querySelector('#cew-file-label').textContent = `${f.name} (${excelSheets.length} sheet(s), ${formatBytes(f.size)})`;
+        const label = `${f.name} (${excelSheets.length} sheet(s), ${formatBytes(f.size)})`;
+        root.querySelector('#ce-file-label').textContent = label;
+        root.querySelector('#cei-file-label').textContent = label;
+        root.querySelector('#cew-file-label').textContent = label;
         root.querySelector('#ce-dl').disabled = false;
         root.querySelector('#ce-open').disabled = false;
+        root.querySelector('#cei-go').disabled = false;
         root.querySelector('#cew-go').disabled = false;
       } catch (err) { global.AcroApp?.toast('Could not read Excel file: ' + err.message, 'error'); }
     };
     const ceInput = root.querySelector('#ce-input');
     root.querySelector('#ce-drop').onclick = () => ceInput.click();
+    root.querySelector('#cei-drop').onclick = () => ceInput.click();
     root.querySelector('#cew-drop').onclick = () => ceInput.click();
     ceInput.onchange = () => { if (ceInput.files[0]) setExcelFile(ceInput.files[0]); };
+
+    root.querySelector('#cei-go').onclick = async () => {
+      if (!excelFile) return;
+      try {
+        const fmt = root.querySelector('#cei-fmt').value;
+        global.AcroApp?.setLoading(true, `Rendering ${excelFile.name} to ${fmt.toUpperCase()} image(s)...`);
+        const res = await global.OfficeConverter.convertExcelToImages(await excelFile.arrayBuffer(), excelFile.name, {
+          sheetName: root.querySelector('#cei-sheet').value,
+          orientation: root.querySelector('#cei-orient').value,
+          format: fmt,
+          dpi: parseInt(root.querySelector('#cei-dpi').value, 10) || 180,
+          quality: 0.92,
+        });
+        global.AcroApp?.toast(`Saved ${res.filename} (${res.count} image${res.count > 1 ? 's' : ''})!`, 'success');
+      } catch (err) { global.AcroApp?.toast('Excel→Image failed: ' + err.message, 'error'); }
+      finally { global.AcroApp?.setLoading(false); }
+    };
 
     const runExcel2Pdf = async (openInEditor) => {
       if (!excelFile) return;
