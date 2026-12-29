@@ -1668,6 +1668,56 @@
     return await outDoc.save({ useObjectStreams: true });
   }
 
+  /* ===================== Sejda-Style: Split Half (2-up scan cutter) & Alternate/Mix ===================== */
+  async function splitPagesInHalfBytes(basePdfBytes, axis = 'vertical') {
+    const srcDoc = await PDFDocument.load(basePdfBytes, { ignoreEncryption: true });
+    const outDoc = await PDFDocument.create();
+    outDoc.setCreator('AcroStudio Pro');
+    const embedded = await outDoc.embedPdf(srcDoc, srcDoc.getPageIndices());
+
+    for (const ep of embedded) {
+      const w = ep.width, h = ep.height;
+      if (axis === 'horizontal') {
+        const halfH = h / 2;
+        const pTop = outDoc.addPage([w, halfH]);
+        pTop.drawPage(ep, { x: 0, y: -halfH, width: w, height: h });
+        const pBot = outDoc.addPage([w, halfH]);
+        pBot.drawPage(ep, { x: 0, y: 0, width: w, height: h });
+      } else {
+        const halfW = w / 2;
+        const pLeft = outDoc.addPage([halfW, h]);
+        pLeft.drawPage(ep, { x: 0, y: 0, width: w, height: h });
+        const pRight = outDoc.addPage([halfW, h]);
+        pRight.drawPage(ep, { x: -halfW, y: 0, width: w, height: h });
+      }
+    }
+    return await outDoc.save({ useObjectStreams: true });
+  }
+
+  async function alternateMixPdfsBytes(bytesA, bytesB, reverseB = true) {
+    const docA = await PDFDocument.load(bytesA, { ignoreEncryption: true });
+    const docB = await PDFDocument.load(bytesB, { ignoreEncryption: true });
+    const outDoc = await PDFDocument.create();
+    outDoc.setCreator('AcroStudio Pro');
+
+    const idxA = docA.getPageIndices();
+    const idxB = docB.getPageIndices();
+    if (reverseB) idxB.reverse();
+
+    const maxLen = Math.max(idxA.length, idxB.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (i < idxA.length) {
+        const [pA] = await outDoc.copyPages(docA, [idxA[i]]);
+        outDoc.addPage(pA);
+      }
+      if (i < idxB.length) {
+        const [pB] = await outDoc.copyPages(docB, [idxB[i]]);
+        outDoc.addPage(pB);
+      }
+    }
+    return await outDoc.save({ useObjectStreams: true });
+  }
+
   global.PdfEngine = {
     formatBytes,
     hexToRgb01,
@@ -1690,5 +1740,7 @@
     convertPdfToGrayscaleBytes,
     resizePdfPagesBytes,
     createNUpPdfBytes,
+    splitPagesInHalfBytes,
+    alternateMixPdfsBytes,
   };
 })(window);
