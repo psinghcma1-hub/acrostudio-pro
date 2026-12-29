@@ -302,6 +302,33 @@
     return n;
   }
 
+  // Shared on-demand script loader for heavy optional vendor libs (keeps initial mobile load fast!)
+  const _loadedScripts = new Map();
+  function loadScriptOnce(src) {
+    if (_loadedScripts.has(src)) return _loadedScripts.get(src);
+    const p = new Promise((resolve, reject) => {
+      if (document.querySelector(`script[src="${src}"]`)) return resolve();
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = () => resolve();
+      s.onerror = () => {
+        _loadedScripts.delete(src);
+        reject(new Error(`Failed to load ${src}`));
+      };
+      document.head.appendChild(s);
+    });
+    _loadedScripts.set(src, p);
+    return p;
+  }
+
+  global.AcroLoader = {
+    loadScriptOnce,
+    ensureMammoth: () => global.mammoth ? Promise.resolve() : loadScriptOnce('vendor/mammoth.browser.min.js'),
+    ensureXlsx: () => global.XLSX ? Promise.resolve() : loadScriptOnce('vendor/xlsx.full.min.js'),
+    ensureQrious: () => global.QRious ? Promise.resolve() : loadScriptOnce('vendor/qrious.min.js'),
+  };
+
   global.AcroState = {
     state,
     uid,
