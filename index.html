@@ -160,87 +160,105 @@
           </div>
         </section>
 
-        <div class="home-section-label">Quick Tools</div>
-        <div class="tool-card-grid tool-card-grid-sober">
-          <button class="tool-card tool-card-sober" data-home-action="edit">
+        <div class="home-cat-bar" id="home-cat-bar">
+          <button class="cat-pill active" data-cat="all">All</button>
+          <button class="cat-pill" data-cat="organize">Organize</button>
+          <button class="cat-pill" data-cat="optimize">Optimize</button>
+          <button class="cat-pill" data-cat="convert">Convert</button>
+          <button class="cat-pill" data-cat="edit">Edit</button>
+          <button class="cat-pill" data-cat="security">Security</button>
+        </div>
+
+        <div class="tool-card-grid tool-card-grid-sober" id="home-tools-grid">
+          <button class="tool-card tool-card-sober" data-cat="edit" data-home-action="edit">
             <span class="tc-icon"><i data-lucide="file-pen-line"></i></span>
             <strong>Edit PDF Text &amp; Images</strong>
           </button>
-          <button class="tool-card tool-card-sober" data-home-action="combine">
+          <button class="tool-card tool-card-sober" data-cat="organize" data-home-action="combine">
             <span class="tc-icon"><i data-lucide="layers"></i></span>
             <strong>Merge PDFs</strong>
           </button>
-          <button class="tool-card tool-card-sober" data-home-action="split">
+          <button class="tool-card tool-card-sober" data-cat="organize" data-home-action="split">
             <span class="tc-icon"><i data-lucide="scissors"></i></span>
             <strong>Split &amp; Extract Pages</strong>
           </button>
-          <button class="tool-card tool-card-sober" data-home-action="sign">
+          <button class="tool-card tool-card-sober" data-cat="security" data-home-action="sign">
             <span class="tc-icon"><i data-lucide="pen-tool"></i></span>
             <strong>Fill Forms &amp; E-Sign</strong>
           </button>
-          <button class="tool-card tool-card-sober" data-home-action="converter">
+          <button class="tool-card tool-card-sober" data-cat="convert" data-home-action="converter">
             <span class="tc-icon"><i data-lucide="arrow-left-right"></i></span>
-            <strong>Word, Excel &amp; Image Converter</strong>
+            <strong>Word, Excel, PPT &amp; Image</strong>
           </button>
-          <button class="tool-card tool-card-sober" data-home-action="ocr">
+          <button class="tool-card tool-card-sober" data-cat="optimize" data-home-action="ocr">
             <span class="tc-icon"><i data-lucide="scan-text"></i></span>
             <strong>OCR Text Recognition</strong>
           </button>
-          <button class="tool-card tool-card-sober" data-home-action="images-to-pdf">
+          <button class="tool-card tool-card-sober" data-cat="convert" data-home-action="images-to-pdf">
             <span class="tc-icon"><i data-lucide="images"></i></span>
             <strong>Images to PDF</strong>
           </button>
-          <button class="tool-card tool-card-sober" data-home-action="compress">
+          <button class="tool-card tool-card-sober" data-cat="optimize" data-home-action="compress">
             <span class="tc-icon"><i data-lucide="minimize-2"></i></span>
             <strong>Compress &amp; Watermark</strong>
           </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="organize" data-home-action="organize">
+            <span class="tc-icon"><i data-lucide="layout-grid"></i></span>
+            <strong>Organize Pages</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="security" data-home-action="redact">
+            <span class="tc-icon"><i data-lucide="shield-alert"></i></span>
+            <strong>Permanent Redact</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="optimize" data-home-action="repair">
+            <span class="tc-icon"><i data-lucide="wrench"></i></span>
+            <strong>Repair PDF</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="convert" data-home-action="pdf2pptx">
+            <span class="tc-icon"><i data-lucide="presentation"></i></span>
+            <strong>PDF to PowerPoint</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="convert" data-home-action="html2pdf">
+            <span class="tc-icon"><i data-lucide="code-2"></i></span>
+            <strong>HTML to PDF</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="edit" data-home-action="print-tools">
+            <span class="tc-icon"><i data-lucide="layout-template"></i></span>
+            <strong>N-Up, Resize &amp; Grayscale</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="optimize" data-home-action="batch">
+            <span class="tc-icon"><i data-lucide="files"></i></span>
+            <strong>Batch Process PDFs</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="security" data-home-action="compare">
+            <span class="tc-icon"><i data-lucide="git-compare-arrows"></i></span>
+            <strong>Compare Two PDFs</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="edit" data-home-action="templates">
+            <span class="tc-icon"><i data-lucide="file-badge"></i></span>
+            <strong>Templates &amp; Deskew</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="organize" data-home-action="scanner">
+            <span class="tc-icon"><i data-lucide="camera"></i></span>
+            <strong>Camera Document Scanner</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="optimize" data-home-action="invoice-extract">
+            <span class="tc-icon"><i data-lucide="receipt"></i></span>
+            <strong>GST / Invoice Extractor</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="security" data-home-action="preflight">
+            <span class="tc-icon"><i data-lucide="clipboard-check"></i></span>
+            <strong>Accessibility &amp; Preflight</strong>
+          </button>
+          <button class="tool-card tool-card-sober extra-tool" data-cat="optimize" data-home-action="ai-assistant">
+            <span class="tc-icon"><i data-lucide="sparkles"></i></span>
+            <strong>Google AI PDF Assistant</strong>
+          </button>
         </div>
 
-        <details class="more-tools-panel">
-          <summary><span>More tools</span><i data-lucide="chevron-down"></i></summary>
-          <div class="tool-card-grid tool-card-grid-sober" style="margin-top:12px">
-            <button class="tool-card tool-card-sober" data-home-action="organize">
-              <span class="tc-icon"><i data-lucide="layout-grid"></i></span>
-              <strong>Organize Pages</strong>
-            </button>
-            <button class="tool-card tool-card-sober" data-home-action="redact">
-              <span class="tc-icon"><i data-lucide="shield-alert"></i></span>
-              <strong>Permanent Redact</strong>
-            </button>
-            <button class="tool-card tool-card-sober" data-home-action="print-tools">
-              <span class="tc-icon"><i data-lucide="layout-template"></i></span>
-              <strong>N-Up, Resize &amp; Grayscale</strong>
-            </button>
-            <button class="tool-card tool-card-sober" data-home-action="batch">
-              <span class="tc-icon"><i data-lucide="files"></i></span>
-              <strong>Batch Process PDFs</strong>
-            </button>
-            <button class="tool-card tool-card-sober" data-home-action="compare">
-              <span class="tc-icon"><i data-lucide="git-compare-arrows"></i></span>
-              <strong>Compare Two PDFs</strong>
-            </button>
-            <button class="tool-card tool-card-sober" data-home-action="templates">
-              <span class="tc-icon"><i data-lucide="file-badge"></i></span>
-              <strong>Templates &amp; Deskew</strong>
-            </button>
-            <button class="tool-card tool-card-sober" data-home-action="scanner">
-              <span class="tc-icon"><i data-lucide="camera"></i></span>
-              <strong>Camera Document Scanner</strong>
-            </button>
-            <button class="tool-card tool-card-sober" data-home-action="invoice-extract">
-              <span class="tc-icon"><i data-lucide="receipt"></i></span>
-              <strong>GST / Invoice Extractor</strong>
-            </button>
-            <button class="tool-card tool-card-sober" data-home-action="preflight">
-              <span class="tc-icon"><i data-lucide="clipboard-check"></i></span>
-              <strong>Accessibility &amp; Preflight</strong>
-            </button>
-            <button class="tool-card tool-card-sober" data-home-action="ai-assistant">
-              <span class="tc-icon"><i data-lucide="sparkles"></i></span>
-              <strong>Google AI PDF Assistant</strong>
-            </button>
-          </div>
-        </details>
+        <button class="more-tools-btn" id="btn-toggle-more-tools" type="button">
+          <span>Show all tools</span><i data-lucide="chevron-down"></i>
+        </button>
 
         <div id="recent-files-wrap" class="recent-wrap" hidden>
           <div class="home-section-label">Recent Sessions (Info Only)</div>
