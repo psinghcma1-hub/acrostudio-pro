@@ -52,7 +52,10 @@
           </div>
         </div>
       </div>
-      <button class="mini-btn mini-btn-primary" id="fb-add"><i data-lucide="plus"></i> Add Native Form Field</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="mini-btn mini-btn-primary" id="fb-add"><i data-lucide="plus"></i> Add at Coordinates</button>
+        <button class="mini-btn" id="fb-place-on-page"><i data-lucide="mouse-pointer-click"></i> Click on Page to Place</button>
+      </div>
       <div class="insp-title" id="fb-count-title" style="margin-top:6px">Added Custom Fields (${state.customFormFields.length})</div>
       <div id="fb-list" class="file-list" style="max-height:170px;overflow-y:auto"></div>
     `;
@@ -121,12 +124,28 @@
       renderList();
       emit('tool-change');
     };
+    root.querySelector('#fb-place-on-page')?.addEventListener('click', () => {
+      const t = typeSel.value;
+      const name = root.querySelector('#fb-name').value.trim().replace(/[^a-zA-Z0-9_]/g, '_') || `field_${state.customFormFields.length + 1}`;
+      const rawVal = root.querySelector('#fb-val').value.trim();
+      state.pendingFormField = {
+        type: t,
+        fieldName: name,
+        defaultValue: t === 'checkbox' ? /^(y|true|1|checked)$/i.test(rawVal) : rawVal,
+        options: t === 'dropdown' ? (rawVal ? rawVal.split(',').map((s) => s.trim()).filter(Boolean) : ['Option 1', 'Option 2']) : [],
+      };
+      state.activeTool = 'place-form';
+      emit('tool-change');
+      Modals.closeModal();
+      global.AcroApp?.toast(`Click anywhere on any PDF page to place "${name}" (${t})!`, 'info');
+    });
     renderList();
   }
 
   /* ===================== 2. QR CODE GENERATOR & EMBEDDER ===================== */
-  function openQrCodeModal() {
-    if (!global.QRious) return global.AcroApp?.toast('QR library not loaded', 'error');
+  async function openQrCodeModal() {
+    await global.AcroLoader?.ensureQrious();
+    if (!global.QRious) return global.AcroApp?.toast('QR library failed to load', 'error');
     const body = `
       <div class="form-field">
         <label>Content (URL, UPI Payment Link, Email, Phone, or Text)</label>
