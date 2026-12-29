@@ -237,6 +237,7 @@
         <button class="st-btn" id="st-find-replace"><i data-lucide="replace-all"></i><span>Find &amp; Replace</span></button>
         ${tbtn('text', 'type', 'Add Text Box', 'T')}
         <button class="st-btn" id="st-add-image"><i data-lucide="image-plus"></i><span>Add Image</span></button>
+        <button class="st-btn" id="st-watermark-edit"><i data-lucide="droplets"></i><span>Watermark</span></button>
         ${tbtn('link', 'link-2', 'Add Link')}
       </div>
       <div class="st-sep"></div>
@@ -387,6 +388,7 @@
       toast('Cleared all redaction marks', 'info');
     });
     $('#st-watermark')?.addEventListener('click', () => Modals.openWatermarkModal());
+    $('#st-watermark-edit')?.addEventListener('click', () => Modals.openWatermarkModal());
     $('#st-hf')?.addEventListener('click', () => Modals.openHeaderFooterModal());
     $('#st-bg')?.addEventListener('click', () => Modals.openBackgroundModal());
     $('#st-ai-assistant')?.addEventListener('click', () => global.AcroAI?.openAiAssistantModal());
@@ -1211,6 +1213,7 @@
       else if (act === 'sign') setMode('sign');
       else if (act === 'redact') setMode('redact');
       else if (act === 'compress') Modals.openCompressModal();
+      else if (act === 'watermark') Modals.openWatermarkModal();
       else if (act === 'ocr') Modals.openOcrModal();
       else if (act === 'print-tools') Modals.openPrintToolsModal();
       else if (act === 'invoice-extract') global.AcroScanner?.openInvoiceExtractorModal();
