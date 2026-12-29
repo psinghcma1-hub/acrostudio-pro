@@ -242,8 +242,9 @@
         global.AcroApp?.toast('Invoice JSON copied!', 'success');
       } catch {}
     };
-    root.querySelector('#inv-dl-xlsx').onclick = () => {
-      if (!global.XLSX) return global.AcroApp?.toast('SheetJS not loaded', 'error');
+    root.querySelector('#inv-dl-xlsx').onclick = async () => {
+      await global.AcroLoader?.ensureXlsx();
+      if (!global.XLSX) return global.AcroApp?.toast('SheetJS failed to load', 'error');
       const row = collect();
       const ws = global.XLSX.utils.json_to_sheet([row]);
       const wb = global.XLSX.utils.book_new();
