@@ -762,9 +762,12 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.9; flex-shrink: 0; }
 .edit-text-detect-layer { pointer-events: none; z-index: 6; }
 .edit-text-detect-layer.active { pointer-events: auto; z-index: 16; }
 .form-fields-layer { pointer-events: none; z-index: 7; }
-.form-fields-layer.active { pointer-events: auto; z-index: 12; }
+.form-fields-layer.active { pointer-events: none; z-index: 12; }
+.tool-select .form-fields-layer.active .acro-field,
+.tool-fill .form-fields-layer.active .acro-field { pointer-events: auto; }
 .tool-edit-text .annot-layer,
-.tool-edit-text .form-fields-layer { pointer-events: none !important; }
+.tool-edit-text .form-fields-layer,
+.tool-edit-text .form-fields-layer .acro-field { pointer-events: none !important; }
 .tool-draw .form-fields-layer.active,
 .tool-highlight .form-fields-layer.active,
 .tool-underline .form-fields-layer.active,
