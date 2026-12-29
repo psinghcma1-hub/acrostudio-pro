@@ -1,5 +1,5 @@
 /* AcroStudio Pro — Production Offline-First Service Worker (Network-first app shell, Cache-first heavy vendor binaries) */
-const CACHE_NAME = 'acrostudio-pro-v12';
+const CACHE_NAME = 'acrostudio-pro-v13';
 
 const CORE_ASSETS = [
   './',
@@ -24,9 +24,6 @@ const CORE_ASSETS = [
   './vendor/pdf.worker.min.js',
   './vendor/pdf-lib.min.js',
   './vendor/jszip.min.js',
-  './vendor/mammoth.browser.min.js',
-  './vendor/xlsx.full.min.js',
-  './vendor/qrious.min.js',
   './vendor/supabase.min.js',
   './vendor/lucide.min.js',
   './icons/icon-192.png',
