@@ -690,6 +690,30 @@
         return;
       }
 
+      if (tool === 'place-form' && state.pendingFormField) {
+        const pf = state.pendingFormField;
+        const w = pf.type === 'checkbox' ? 0.032 : pf.type === 'textarea' ? 0.45 : 0.32;
+        const h = pf.type === 'checkbox' ? 0.024 : pf.type === 'textarea' ? 0.11 : 0.038;
+        if (!Array.isArray(state.customFormFields)) state.customFormFields = [];
+        state.customFormFields.push({
+          id: uid('cf'),
+          pageUid: pageEntry.uid,
+          fieldName: pf.fieldName,
+          type: pf.type,
+          x: Math.max(0.01, Math.min(1 - w - 0.01, pt.x - w / 2)),
+          y: Math.max(0.01, Math.min(1 - h - 0.01, pt.y - h / 2)),
+          w, h,
+          defaultValue: pf.defaultValue,
+          options: pf.options || [],
+        });
+        pushHistory(`Place form field (${pf.fieldName})`);
+        state.pendingFormField = null;
+        state.activeTool = 'select';
+        emit('tool-change');
+        global.AcroApp?.toast(`Placed native ${pf.type} field "${pf.fieldName}"!`, 'success');
+        return;
+      }
+
       if (tool === 'note') {
         const annot = {
           id: uid('note'), type: 'note',
