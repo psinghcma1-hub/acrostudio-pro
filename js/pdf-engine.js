@@ -1010,9 +1010,9 @@
         const bg = annot.bgColor || (isEdit ? '#ffffff' : 'transparent');
         const rawText = String(annot.text || '');
         const needsUnicodeCanvas = /[^\x09\x0A\x20-\xFF]/.test(rawText);
-        const padX = isEdit ? (typeof annot.padX === 'number' ? annot.padX : 1.5) : 3;
-        const padY = isEdit ? (typeof annot.padY === 'number' ? annot.padY : 1.0) : 3;
-        const lineHeightMult = isEdit ? (annot.lineHeight || 1.15) : 1.25;
+        const padX = isEdit ? (typeof annot.padX === 'number' ? annot.padX : 0.8) : 3;
+        const padY = isEdit ? (typeof annot.padY === 'number' ? annot.padY : 0.3) : 3;
+        const lineHeightMult = isEdit ? (annot.lineHeight || 1.04) : 1.25;
 
         // Full Unicode / Hindi Devanagari shaper via high-DPI Canvas (prevents '?' from pdf-lib WinAnsi limit!)
         if (needsUnicodeCanvas) {
@@ -1749,10 +1749,10 @@
       } else if ((a.type === 'text' || a.type === 'edit-text') && a.text) {
         const isEdit = a.type === 'edit-text';
         const bg = a.bgColor || (isEdit ? '#ffffff' : 'transparent');
-        const pxPad = (isEdit ? (typeof a.padX === 'number' ? a.padX : 1.5) : 3) * scale;
-        const pyPad = (isEdit ? (typeof a.padY === 'number' ? a.padY : 1.0) : 3) * scale;
+        const pxPad = (isEdit ? (typeof a.padX === 'number' ? a.padX : 0.8) : 3) * scale;
+        const pyPad = (isEdit ? (typeof a.padY === 'number' ? a.padY : 0.3) : 3) * scale;
         const fs = (a.fontSize || 14) * scale;
-        const lh = fs * (isEdit ? (a.lineHeight || 1.15) : 1.25);
+        const lh = fs * (isEdit ? (a.lineHeight || 1.04) : 1.25);
         const fontStack = a.fontFamily === 'Times Roman' ? '"Times New Roman", Times, serif'
           : a.fontFamily === 'Courier' ? '"Courier New", Courier, monospace'
           : 'Helvetica, Arial, "Noto Sans Devanagari", "Nirmala UI", sans-serif';
