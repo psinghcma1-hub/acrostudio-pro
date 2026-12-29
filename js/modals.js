@@ -1744,10 +1744,11 @@
       </div>
       <div class="insp-row">
         <label class="chk-sm"><input type="checkbox" id="fr-case" /> Match case</label>
-        <div style="display:flex;align-items:center;gap:6px">
-          <label class="muted-sm">Cover Color</label>
-          <input id="fr-bg" type="color" class="insp-color" value="#ffffff" />
-        </div>
+        <label class="chk-sm"><input type="checkbox" id="fr-auto" checked /> Auto-match colors &amp; font</label>
+      </div>
+      <div class="insp-row" id="fr-manual-bg-row" style="opacity:0.55">
+        <label class="muted-sm">Fallback Cover Color</label>
+        <input id="fr-bg" type="color" class="insp-color" value="#ffffff" />
       </div>
       <div id="fr-status" class="muted-sm"></div>
     `;
@@ -1757,48 +1758,82 @@
     `;
     const root = openModal('Find & Replace Text', body, footer, 'modal-sm');
     root.querySelector('#fr-cancel').onclick = closeModal;
+    const autoChk = root.querySelector('#fr-auto');
+    const manualRow = root.querySelector('#fr-manual-bg-row');
+    autoChk.onchange = () => { manualRow.style.opacity = autoChk.checked ? '0.55' : '1'; };
 
     root.querySelector('#fr-go').onclick = async () => {
       const findStr = root.querySelector('#fr-find').value;
       const repStr = root.querySelector('#fr-replace').value;
       if (!findStr) return global.AcroApp?.toast('Enter text to find', 'warning');
       const matchCase = root.querySelector('#fr-case').checked;
-      const bgColor = root.querySelector('#fr-bg').value;
+      const autoMatch = autoChk.checked;
+      const manualBg = root.querySelector('#fr-bg').value;
       const re = new RegExp(findStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), matchCase ? 'g' : 'gi');
       let count = 0;
 
       for (const pe of state.pages) {
         if (pe.blank && !pe.ocrWords?.length) continue;
         const src = state.sources.get(pe.sourceId);
-        const { runs } = await global.PdfEngine.getPageTextRunsWithOcr(pe, src);
-        for (const r of runs || []) {
+        const data = await global.PdfEngine.getPageTextRunsWithOcr(pe, src);
+        const runs = data.runs || [];
+        const matches = runs.filter((r) => {
+          re.lastIndex = 0;
+          return re.test(r.str || r.text || '');
+        });
+        if (!matches.length) continue;
+
+        // Reuse rendered DOM canvas if visible, otherwise render offscreen once for this page
+        let pageCanvas = null;
+        if (autoMatch) {
+          pageCanvas = document.querySelector(`.page-wrapper[data-page-uid="${pe.uid}"] canvas.pdf-canvas`);
+          if (!pageCanvas && global.PdfEngine.renderPageOffscreenCanvas) {
+            try { pageCanvas = await global.PdfEngine.renderPageOffscreenCanvas(src, pe, 1.0); } catch {}
+          }
+        }
+        const widthPt = data.widthPt || pe.widthPt || 612;
+        const heightPt = data.heightPt || pe.heightPt || 792;
+        const padXPt = 1.5;
+        const padYPt = 1.0;
+
+        for (const r of matches) {
           const orig = r.str || r.text || '';
           re.lastIndex = 0;
-          if (re.test(orig)) {
-            re.lastIndex = 0;
-            const replaced = orig.replace(re, repStr);
-            pe.annotations.push({
-              id: uid('et'),
-              type: 'edit-text',
-              x: Math.max(0, r.x - 0.002),
-              y: Math.max(0, r.y - 0.002),
-              w: Math.min(1 - r.x, Math.max(r.w + 0.02, 0.08)),
-              h: Math.max(r.h + 0.006, 0.024),
-              text: replaced,
-              fontFamily: state.toolProps.fontFamily || 'Helvetica',
-              fontSize: Math.max(7, Math.min(48, Math.round(r.fontSizePt || 12))),
-              color: '#111827',
-              bgColor,
-              borderColor: 'transparent',
-              borderWidth: 0,
-              bold: /bold/i.test(r.fontName || ''),
-              italic: /italic|oblique/i.test(r.fontName || ''),
-              align: 'left',
-              opacity: 1,
-              rotation: 0,
-            });
-            count++;
-          }
+          const replaced = orig.replace(re, repStr);
+          const sampled = autoMatch && pageCanvas && global.PdfEngine.sampleRunColors
+            ? global.PdfEngine.sampleRunColors(pageCanvas, r)
+            : { bgColor: manualBg, color: '#111827' };
+          const padX = padXPt / widthPt;
+          const padY = padYPt / heightPt;
+          const ax = Math.max(0, r.x - padX);
+          const ay = Math.max(0, r.y - padY);
+          const aw = Math.min(1 - ax, r.w + padX * 2);
+          const ah = Math.min(1 - ay, r.h + padY * 2);
+          pe.annotations.push({
+            id: uid('et'),
+            type: 'edit-text',
+            x: ax,
+            y: ay,
+            w: aw,
+            origW: aw,
+            h: ah,
+            padX: padXPt,
+            padY: padYPt,
+            lineHeight: 1.15,
+            text: replaced,
+            fontFamily: (autoMatch && r.family) ? r.family : (state.toolProps.fontFamily || 'Helvetica'),
+            fontSize: Math.max(6, Math.min(72, Math.round((r.fontSizePt || 12) * 10) / 10)),
+            color: autoMatch ? sampled.color : '#111827',
+            bgColor: autoMatch ? sampled.bgColor : manualBg,
+            borderColor: 'transparent',
+            borderWidth: 0,
+            bold: typeof r.bold === 'boolean' ? r.bold : /bold/i.test(r.fontName || ''),
+            italic: typeof r.italic === 'boolean' ? r.italic : /italic|oblique/i.test(r.fontName || ''),
+            align: 'left',
+            opacity: 1,
+            rotation: 0,
+          });
+          count++;
         }
       }
 
