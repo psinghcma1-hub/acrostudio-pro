@@ -1160,12 +1160,40 @@
     $('#btn-undo').onclick = () => { if (undo()) { renderAllPages(); renderThumbnails(); updateInspector(); updateCommentsPanel(); toast('Undone', 'info'); } };
     $('#btn-redo').onclick = () => { if (redo()) { renderAllPages(); renderThumbnails(); updateInspector(); updateCommentsPanel(); toast('Redone', 'info'); } };
 
+    // Home Category Filter Pills (iLovePDF-style, clean & sober)
+    const toolsGrid = $('#home-tools-grid');
+    const moreBtn = $('#btn-toggle-more-tools');
+    if (toolsGrid) {
+      $$('#home-cat-bar .cat-pill').forEach((pill) => pill.onclick = () => {
+        const cat = pill.dataset.cat;
+        $$('#home-cat-bar .cat-pill').forEach((p) => p.classList.toggle('active', p === pill));
+        if (cat === 'all') {
+          toolsGrid.classList.remove('filtered');
+          $$('#home-tools-grid .tool-card').forEach((c) => c.classList.remove('cat-hidden'));
+          if (moreBtn) moreBtn.hidden = false;
+        } else {
+          toolsGrid.classList.add('filtered');
+          $$('#home-tools-grid .tool-card').forEach((c) => c.classList.toggle('cat-hidden', c.dataset.cat !== cat));
+          if (moreBtn) moreBtn.hidden = true;
+        }
+      });
+      if (moreBtn) {
+        moreBtn.onclick = () => {
+          const open = toolsGrid.classList.toggle('expanded');
+          moreBtn.classList.toggle('open', open);
+          moreBtn.querySelector('span').textContent = open ? 'Show fewer tools' : 'Show all tools';
+        };
+      }
+    }
+
     // Home Quick Tool Cards
     $$('[data-home-action]').forEach((card) => card.onclick = async () => {
       const act = card.dataset.homeAction;
       if (act === 'combine') return Modals.openMergeModal();
       if (act === 'images-to-pdf') return Modals.openImagesToPdfModal();
       if (act === 'converter') return Modals.openConverterHubModal();
+      if (act === 'html2pdf') return Modals.openConverterHubModal('html2pdf');
+      if (act === 'repair') return Modals.openRepairPdfModal();
       if (act === 'batch') return global.AcroProTools?.openBatchModal();
       if (act === 'compare') return global.AcroProTools?.openCompareModal();
       if (act === 'templates') return global.AcroProTools?.openTemplatesAndDeskewModal();
@@ -1177,6 +1205,7 @@
       }
       enterWorkspace();
       if (act === 'edit') setMode('edit');
+      else if (act === 'pdf2pptx') Modals.openConverterHubModal('pdf2pptx');
       else if (act === 'split') Modals.openSplitModal();
       else if (act === 'organize') setMode('organize');
       else if (act === 'sign') setMode('sign');
