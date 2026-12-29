@@ -627,6 +627,7 @@
           <option value="odd">Extract Odd pages only</option>
           <option value="even">Extract Even pages only</option>
           <option value="size">Split by Max File Size (MB → ZIP)</option>
+          <option value="text">Split by Text Match (Keyword → ZIP)</option>
           <option value="bookmarks">Split by Bookmarks (→ ZIP)</option>
           <option value="half-v">Split Half Vertically (2-up Book Scans)</option>
           <option value="half-h">Split Half Horizontally (Top / Bottom)</option>
@@ -644,6 +645,10 @@
       <div class="form-field" id="split-size-wrap" hidden>
         <label>Target Max Size per PDF (MB)</label>
         <input id="split-size-mb" type="number" class="insp-input" value="2" min="0.2" step="0.5" max="100" />
+      </div>
+      <div class="form-field" id="split-text-wrap" hidden>
+        <label>Start new PDF whenever a page contains this text</label>
+        <input id="split-text-query" class="insp-input" placeholder="e.g. Invoice # or CONFIDENTIAL or Chapter" />
       </div>
       <div id="split-alt-wrap" hidden style="display:flex;flex-direction:column;gap:8px">
         <div class="form-field">
@@ -663,6 +668,7 @@
       root.querySelector('#split-range-wrap').hidden = modeSel.value !== 'range';
       root.querySelector('#split-every-wrap').hidden = modeSel.value !== 'every';
       root.querySelector('#split-size-wrap').hidden = modeSel.value !== 'size';
+      root.querySelector('#split-text-wrap').hidden = modeSel.value !== 'text';
       root.querySelector('#split-alt-wrap').hidden = modeSel.value !== 'alternate';
     };
     root.querySelector('#split-cancel').onclick = closeModal;
@@ -693,6 +699,32 @@
           const bytes = await global.PdfEngine.alternateMixPdfsBytes(curBytes, backBytes, rev);
           downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${base}_mixed.pdf`);
           global.AcroApp?.toast('Alternated & mixed PDFs successfully!', 'success');
+        } else if (mode === 'text') {
+          const kw = root.querySelector('#split-text-query').value.trim().toLowerCase();
+          if (!kw) throw new Error('Enter a keyword or phrase to split by.');
+          const groups = [];
+          let cur = [];
+          for (let i = 0; i < total; i++) {
+            const pe = state.pages[i];
+            const src = state.sources.get(pe.sourceId);
+            const { runs } = await global.PdfEngine.getPageTextRunsWithOcr(pe, src);
+            const txt = (runs || []).map((r) => r.str || r.text || '').join(' ').toLowerCase();
+            if (txt.includes(kw) && cur.length > 0) {
+              groups.push(cur);
+              cur = [pe];
+            } else {
+              cur.push(pe);
+            }
+          }
+          if (cur.length) groups.push(cur);
+          if (groups.length === 1) throw new Error(`Only 1 group found for "${kw}". Try a different keyword.`);
+          const zip = new global.JSZip();
+          for (let g = 0; g < groups.length; g++) {
+            const b = await global.PdfEngine.exportPdf({ pages: groups[g] });
+            zip.file(`${base}_sec${String(g + 1).padStart(2, '0')}.pdf`, b);
+          }
+          downloadBlob(await zip.generateAsync({ type: 'blob' }), `${base}_split_by_text.zip`);
+          global.AcroApp?.toast(`Split into ${groups.length} PDF(s) by "${kw}"!`, 'success');
         } else if (mode === 'size') {
           const maxBytes = Math.max(100000, (parseFloat(root.querySelector('#split-size-mb').value) || 2) * 1024 * 1024);
           const zip = new global.JSZip();
@@ -1870,13 +1902,22 @@
         </div>
         <button class="mini-btn mini-btn-primary" id="pt-resize"><i data-lucide="maximize"></i> Resize All Pages &amp; Download</button>
       </div>
-      <div class="insp-section" style="border-bottom:none">
+      <div class="insp-section">
         <div class="insp-title">N-Up / Multiple Pages per Sheet</div>
         <div class="insp-grid-2">
           <div class="form-field"><label>Layout</label><select id="pt-nup-cnt" class="insp-select"><option value="2">2 Pages per Sheet (Landscape)</option><option value="4">4 Pages per Sheet (2×2 Grid)</option></select></div>
           <div class="form-field"><label>Sheet Size</label><select id="pt-nup-sz" class="insp-select"><option value="A4">A4</option><option value="Letter">US Letter</option></select></div>
         </div>
         <button class="mini-btn mini-btn-primary" id="pt-nup"><i data-lucide="layout-template"></i> Create N-Up PDF &amp; Download</button>
+      </div>
+      <div class="insp-section" style="border-bottom:none">
+        <div class="insp-title">Flip, Flatten &amp; Clean Annotations (Sejda Tools)</div>
+        <div class="insp-grid-2">
+          <button class="mini-btn" id="pt-flip-h"><i data-lucide="flip-horizontal"></i> Flip Horizontal</button>
+          <button class="mini-btn" id="pt-flip-v"><i data-lucide="flip-vertical"></i> Flip Vertical</button>
+          <button class="mini-btn" id="pt-flatten"><i data-lucide="layers"></i> Flatten All Pages</button>
+          <button class="mini-btn mini-btn-danger" id="pt-clear-annots"><i data-lucide="trash-2"></i> Delete Annotations</button>
+        </div>
       </div>
     `;
     const root = openModal('Page Layout & Print Tools', body, '<button class="mini-btn" id="pt-close">Close</button>');
@@ -1911,6 +1952,37 @@
         global.AcroApp?.toast('N-Up PDF downloaded!', 'success');
       } catch (err) { global.AcroApp?.toast(err.message, 'error'); }
       finally { global.AcroApp?.setLoading(false); }
+    };
+    const runFlip = async (axis) => {
+      try {
+        global.AcroApp?.setLoading(true, `Flipping pages ${axis}ly...`);
+        const bytes = await global.PdfEngine.flipPdfPagesBytes(state.pages, state.sources, axis, 160);
+        downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${base}_flipped_${axis}.pdf`);
+        global.AcroApp?.toast(`Flipped PDF (${axis}) downloaded!`, 'success');
+      } catch (err) { global.AcroApp?.toast(err.message, 'error'); }
+      finally { global.AcroApp?.setLoading(false); }
+    };
+    root.querySelector('#pt-flip-h').onclick = () => runFlip('horizontal');
+    root.querySelector('#pt-flip-v').onclick = () => runFlip('vertical');
+    root.querySelector('#pt-flatten').onclick = async () => {
+      try {
+        global.AcroApp?.setLoading(true, 'Flattening all annotations & forms permanently...');
+        const bytes = await global.PdfEngine.flattenAllToPdfBytes(state.pages, state.sources, 160);
+        downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${base}_flattened.pdf`);
+        global.AcroApp?.toast('Flattened PDF downloaded!', 'success');
+      } catch (err) { global.AcroApp?.toast(err.message, 'error'); }
+      finally { global.AcroApp?.setLoading(false); }
+    };
+    root.querySelector('#pt-clear-annots').onclick = () => {
+      let removed = 0;
+      state.pages.forEach((p) => { removed += (p.annotations || []).length; p.annotations = []; });
+      if (removed === 0) return global.AcroApp?.toast('No annotations to delete.', 'info');
+      pushHistory(`Delete all annotations (${removed})`);
+      state.selectedAnnot = null;
+      emit('render-all-annots');
+      emit('selection-change');
+      global.AcroApp?.toast(`Deleted ${removed} annotation(s)!`, 'success');
+      closeModal();
     };
   }
 
