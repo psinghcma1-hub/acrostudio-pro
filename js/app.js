@@ -234,6 +234,7 @@
       <div class="st-group">
         ${tbtn('select', 'mouse-pointer-2', 'Select', 'V')}
         ${tbtn('edit-text', 'text-cursor-input', 'Edit PDF Text')}
+        <button class="st-btn" id="st-find-replace"><i data-lucide="replace-all"></i><span>Find &amp; Replace</span></button>
         ${tbtn('text', 'type', 'Add Text Box', 'T')}
         <button class="st-btn" id="st-add-image"><i data-lucide="image-plus"></i><span>Add Image</span></button>
         ${tbtn('link', 'link-2', 'Add Link')}
@@ -393,6 +394,7 @@
     $('#st-scanner')?.addEventListener('click', () => global.AcroScanner?.openCameraScannerModal());
     $('#st-invoice-ext')?.addEventListener('click', () => global.AcroScanner?.openInvoiceExtractorModal());
     $('#st-ocr-edit')?.addEventListener('click', () => Modals.openOcrModal());
+    $('#st-find-replace')?.addEventListener('click', () => Modals.openFindReplaceModal());
     $('#st-qr-edit')?.addEventListener('click', () => global.AcroAdvanced?.openQrCodeModal());
     $('#st-form-builder')?.addEventListener('click', () => global.AcroAdvanced?.openFormBuilderModal());
     $('#st-integrity')?.addEventListener('click', () => global.AcroAdvanced?.openIntegrityModal());
@@ -421,7 +423,7 @@
       select: 'Select Tool', hand: 'Hand / Pan', text: 'Add Text Box', 'edit-text': 'Edit PDF Text (click text to edit)',
       highlight: 'Highlight', underline: 'Underline', strike: 'Strikeout', draw: 'Freehand Draw',
       eraser: 'Eraser (click annotation to delete)', rect: 'Rectangle', ellipse: 'Ellipse',
-      line: 'Line', arrow: 'Arrow', note: 'Sticky Note', stamp: 'Place Stamp',
+      line: 'Line', arrow: 'Arrow', note: 'Sticky Note', stamp: 'Place Stamp', 'place-form': 'Click Page to Place Form Field',
       sign: 'Click Page to Place Signature', image: 'Click Page to Place Image',
       redact: 'Draw Redaction Box', check: 'Checkmark', cross: 'Cross (X)', dot: 'Dot',
       link: 'Draw Clickable Link', crop: 'Crop Page',
@@ -1093,6 +1095,8 @@
       { label: 'New Blank PDF', group: 'File', icon: 'file-plus-2', run: async () => loadPdfBytes(await Engine.createBlankPdfBytes('A4'), 'Blank_Document.pdf') },
       { label: 'Try Sample Multi-Page PDF', group: 'File', icon: 'sparkles', run: async () => loadPdfBytes(await Engine.createSamplePdfBytes(), 'AcroStudio_Demo.pdf') },
       { label: 'Save / Download PDF', group: 'File', hint: 'Ctrl+S', icon: 'download', run: () => savePdf() },
+      { label: 'Find & Replace Text Across Entire PDF', group: 'Edit', icon: 'replace-all', run: () => Modals.openFindReplaceModal() },
+      { label: 'Split Half (Cut 2-up Book Scans) / Alternate & Mix', group: 'Pages', icon: 'scissors', run: () => Modals.openSplitModal() },
       { label: 'Edit Existing PDF Text', group: 'Edit', icon: 'text-cursor-input', run: () => { if (state.hasDoc) { setMode('edit'); setTool('edit-text'); } } },
       { label: 'Add Text Box', group: 'Edit', hint: 'T', icon: 'type', run: () => { if (state.hasDoc) { setMode('edit'); setTool('text'); } } },
       { label: 'Insert Image', group: 'Edit', icon: 'image-plus', run: () => $('#file-input-image').click() },
