@@ -849,7 +849,7 @@
               ${['Helvetica', 'Times Roman', 'Courier'].map((f) => `<option ${sel.fontFamily === f ? 'selected' : ''}>${f}</option>`).join('')}
             </select>
             <div class="insp-grid-2">
-              <div class="insp-row"><label>Size</label><input id="in-fs" type="number" class="insp-input" style="width:60px" value="${sel.fontSize || 14}" min="6" max="96" /></div>
+              <div class="insp-row"><label>Size</label><input id="in-fs" type="number" step="0.5" class="insp-input" style="width:64px" value="${sel.fontSize || 14}" min="6" max="96" /></div>
               <div class="insp-row"><label>Color</label><input id="in-col" type="color" class="insp-color" value="${sel.color || '#111827'}" /></div>
             </div>
             <div class="seg-group">
