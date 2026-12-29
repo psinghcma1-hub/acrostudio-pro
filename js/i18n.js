@@ -9,7 +9,9 @@
       // Top bar
       'Open': 'खोलें',
       'New': 'नया',
-      'Combine': 'जोड़ें',
+      'Merge': 'मर्ज',
+      'Merge PDFs': 'PDF मर्ज',
+      'Combine': 'मर्ज',
       'Export': 'एक्सपोर्ट',
       'Save PDF': 'PDF सेव',
       'Install': 'इंस्टॉल',
@@ -33,6 +35,7 @@
       'Supports PDF, .docx, .xlsx, .csv, PNG, JPG & WebP — 100% private': 'PDF, .docx, .xlsx, .csv, PNG, JPG व WebP सपोर्ट — 100% सुरक्षित',
       // Quick Tool Cards
       'Edit PDF Text & Images': 'PDF टेक्स्ट व इमेज एडिट',
+      'Merge / Combine PDFs': 'PDF मर्ज / जोड़ें',
       'Combine / Merge PDFs': 'PDF मर्ज / जोड़ें',
       'Split & Extract Pages': 'पेज विभाजित / निकालें',
       'Fill Forms & E-Sign': 'फॉर्म भरें व ई-साइन',
