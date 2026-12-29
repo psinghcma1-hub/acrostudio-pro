@@ -1490,6 +1490,8 @@
         <button class="modal-tab" data-ctab="excel2pdf">Excel → PDF</button>
         <button class="modal-tab" data-ctab="excel2word">Excel → Word</button>
         <button class="modal-tab" data-ctab="pdf2excel">PDF → Excel</button>
+        <button class="modal-tab" data-ctab="pdf2pptx">PDF → PPT</button>
+        <button class="modal-tab" data-ctab="html2pdf">HTML → PDF</button>
         <button class="modal-tab" data-ctab="word2pdf">Word → PDF</button>
         <button class="modal-tab" data-ctab="pdf2word">PDF → Word</button>
       </div>
@@ -1599,6 +1601,29 @@
         </p>
         <div class="muted-sm">${state.hasDoc ? `Active PDF: <strong>${esc(state.fileName)}</strong> (${state.pages.length} page(s))` : 'No PDF open yet — open a PDF first.'}</div>
         <button class="mini-btn mini-btn-primary" id="cp2e-go" ${state.hasDoc ? '' : 'disabled'}><i data-lucide="file-spreadsheet"></i> Convert Active PDF to Excel (.XLSX)</button>
+      </div>
+
+      <!-- PDF to PowerPoint -->
+      <div id="conv-pane-pdf2pptx" class="conv-pane" hidden>
+        <p style="margin:0;color:var(--text-secondary);font-size:12.5px">
+          Converts every page of the active PDF into a real Microsoft PowerPoint (<strong>.pptx</strong>) slide deck (compatible with PowerPoint, Google Slides &amp; LibreOffice).
+        </p>
+        <div class="muted-sm">${state.hasDoc ? `Active PDF: <strong>${esc(state.fileName)}</strong> (${state.pages.length} slide(s))` : 'No PDF open yet — open a PDF first (or click Try Sample PDF).'}</div>
+        <button class="mini-btn mini-btn-primary" id="cp2p-go" style="margin-top:8px" ${state.hasDoc ? '' : 'disabled'}><i data-lucide="presentation"></i> Convert Active PDF to PowerPoint (.PPTX)</button>
+      </div>
+
+      <!-- HTML to PDF -->
+      <div id="conv-pane-html2pdf" class="conv-pane" hidden>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+          <label class="muted-sm">Paste HTML snippet or upload an <strong>.html</strong> file</label>
+          <button class="mini-btn" id="ch-upload-btn"><i data-lucide="upload"></i> Upload .HTML</button>
+          <input id="ch-input" type="file" accept=".html,.htm,.txt" hidden />
+        </div>
+        <textarea id="ch-html" class="ocr-result-textarea" style="min-height:130px;margin-top:6px" placeholder="<h1>Quarterly Report</h1>&#10;<p>Paste any HTML headings, tables, lists or Hindi text here...</p>"></textarea>
+        <div class="insp-grid-2" style="margin-top:8px">
+          <button class="mini-btn" id="ch-dl"><i data-lucide="download"></i> Convert &amp; Download PDF</button>
+          <button class="mini-btn mini-btn-primary" id="ch-open"><i data-lucide="folder-open"></i> Convert &amp; Open in Editor</button>
+        </div>
       </div>
 
       <div class="form-hint" style="border-top:1px solid var(--border);padding-top:8px">
@@ -1791,6 +1816,37 @@
       finally { global.AcroApp?.setLoading(false); }
     };
 
+    // PDF → PowerPoint (.pptx) & HTML → PDF
+    root.querySelector('#cp2p-go').onclick = async () => {
+      try {
+        global.AcroApp?.setLoading(true, 'Building PowerPoint (.pptx) slides...');
+        const blob = await global.OfficeConverter.convertCurrentPdfToPptxBlob(state.pages, state.sources, state.fileName);
+        const outName = state.fileName.replace(/\.pdf$/i, '') + '.pptx';
+        downloadBlob(blob, outName);
+        global.AcroApp?.toast(`Saved ${outName}`, 'success');
+      } catch (err) { global.AcroApp?.toast('PDF→PPT failed: ' + err.message, 'error'); }
+      finally { global.AcroApp?.setLoading(false); }
+    };
+    const chInput = root.querySelector('#ch-input');
+    root.querySelector('#ch-upload-btn').onclick = () => chInput.click();
+    chInput.onchange = async () => {
+      if (!chInput.files[0]) return;
+      root.querySelector('#ch-html').value = await chInput.files[0].text();
+    };
+    const runHtml2Pdf = async (openInEditor) => {
+      const html = root.querySelector('#ch-html').value.trim();
+      if (!html) return global.AcroApp?.toast('Paste HTML or upload an .html file first', 'warning');
+      try {
+        global.AcroApp?.setLoading(true, 'Rendering HTML to PDF...');
+        const bytes = await global.OfficeConverter.convertHtmlToPdfBytes(html, 'HTML_Document');
+        if (openInEditor) { closeModal(); await global.AcroApp?.loadPdfBytes(bytes, 'HTML_Document.pdf'); }
+        else { downloadBlob(new Blob([bytes], { type: 'application/pdf' }), 'HTML_Document.pdf'); global.AcroApp?.toast('Saved HTML_Document.pdf', 'success'); }
+      } catch (err) { global.AcroApp?.toast('HTML→PDF failed: ' + err.message, 'error'); }
+      finally { global.AcroApp?.setLoading(false); }
+    };
+    root.querySelector('#ch-dl').onclick = () => runHtml2Pdf(false);
+    root.querySelector('#ch-open').onclick = () => runHtml2Pdf(true);
+
     if (initialFile) {
       if (/\.docx?$/i.test(initialFile.name)) { showTab('word2pdf'); setWordFile(initialFile); }
       else if (/\.(xlsx?|csv)$/i.test(initialFile.name)) { showTab(initialTab || 'excel2pdf'); setExcelFile(initialFile); }
@@ -1977,6 +2033,54 @@
     setTimeout(() => root.querySelector('#fr-find')?.focus(), 20);
   }
 
+  /* ===================== 21. Repair Damaged PDF (iLovePDF Parity!) ===================== */
+  function openRepairPdfModal() {
+    let repairFile = null;
+    const body = `
+      <p style="margin:0;color:var(--text-secondary);font-size:12.5px">
+        Rebuilds broken xref tables, cleans malformed object streams, and recovers readable pages from damaged PDFs. Runs 100% locally.
+      </p>
+      <div class="drop-zone-card" id="rp-drop" style="margin:0;padding:16px">
+        <i data-lucide="wrench"></i>
+        <div><strong id="rp-label">Select a damaged or buggy PDF file</strong><span>Structural rebuild first, with optional deep raster recovery</span></div>
+      </div>
+      <input id="rp-input" type="file" accept="application/pdf,.pdf" hidden />
+      <label class="chk-sm" style="margin-top:8px"><input type="checkbox" id="rp-deep" /> Force deep page-by-page raster recovery (best for severely broken PDFs)</label>
+      <div id="rp-status" class="muted-sm"></div>
+      <div class="insp-grid-2" style="margin-top:8px">
+        <button class="mini-btn" id="rp-dl" disabled><i data-lucide="download"></i> Repair &amp; Download</button>
+        <button class="mini-btn mini-btn-primary" id="rp-open" disabled><i data-lucide="folder-open"></i> Repair &amp; Open</button>
+      </div>
+    `;
+    const root = openModal('Repair PDF', body, '<button class="mini-btn" id="rp-close">Close</button>', 'modal-sm');
+    root.querySelector('#rp-close').onclick = closeModal;
+    const inp = root.querySelector('#rp-input');
+    root.querySelector('#rp-drop').onclick = () => inp.click();
+    inp.onchange = () => {
+      if (!inp.files[0]) return;
+      repairFile = inp.files[0];
+      root.querySelector('#rp-label').textContent = `${repairFile.name} (${formatBytes(repairFile.size)})`;
+      root.querySelector('#rp-dl').disabled = false;
+      root.querySelector('#rp-open').disabled = false;
+    };
+    const run = async (openInEditor) => {
+      if (!repairFile) return;
+      try {
+        global.AcroApp?.setLoading(true, 'Repairing PDF structure...');
+        const raw = new Uint8Array(await repairFile.arrayBuffer());
+        const res = await global.OfficeConverter.repairPdfBytes(raw, root.querySelector('#rp-deep').checked);
+        const outName = repairFile.name.replace(/\.pdf$/i, '') + '_repaired.pdf';
+        root.querySelector('#rp-status').textContent = `Recovered ${res.pageCount} page(s) via ${res.method}.`;
+        if (openInEditor) { closeModal(); await global.AcroApp?.loadPdfBytes(res.bytes, outName); }
+        else { downloadBlob(new Blob([res.bytes], { type: 'application/pdf' }), outName); global.AcroApp?.toast(`Repaired ${res.pageCount} page(s)!`, 'success'); }
+      } catch (err) {
+        global.AcroApp?.toast('Repair failed: ' + err.message, 'error');
+      } finally { global.AcroApp?.setLoading(false); }
+    };
+    root.querySelector('#rp-dl').onclick = () => run(false);
+    root.querySelector('#rp-open').onclick = () => run(true);
+  }
+
   global.AcroModals = {
     openModal,
     closeModal,
@@ -2001,5 +2105,6 @@
     openConverterHubModal,
     openPrintToolsModal,
     openFindReplaceModal,
+    openRepairPdfModal,
   };
 })(window);
