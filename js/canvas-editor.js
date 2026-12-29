@@ -144,8 +144,8 @@
     const pdfCanvas = wrapper.querySelector('canvas.pdf-canvas');
     const widthPt = data.widthPt || pageEntry.widthPt || 612;
     const heightPt = data.heightPt || pageEntry.heightPt || 792;
-    const padXPt = 1.5;
-    const padYPt = 1.0;
+    const padXPt = 0.8;
+    const padYPt = 0.3;
 
     for (const run of data.runs) {
       const box = document.createElement('div');
@@ -181,7 +181,7 @@
           h: ah,
           padX: padXPt,
           padY: padYPt,
-          lineHeight: 1.15,
+          lineHeight: 1.04,
           text: run.str,
           fontFamily: run.family || state.toolProps.fontFamily || 'Helvetica',
           fontSize: Math.max(6, Math.min(72, Math.round((run.fontSizePt || 12) * 10) / 10)),
@@ -429,8 +429,8 @@
           if (isEdit) el.classList.add('annot-obj-edit-text');
           if (isEditing) el.classList.add('editing');
           const bg = a.bgColor || (isEdit ? '#ffffff' : 'transparent');
-          const padX = isEdit ? (typeof a.padX === 'number' ? a.padX : 1.5) * scale : 4;
-          const padY = isEdit ? (typeof a.padY === 'number' ? a.padY : 1.0) * scale : 2;
+          const padX = isEdit ? (typeof a.padX === 'number' ? a.padX : 0.8) * scale : 4;
+          const padY = isEdit ? (typeof a.padY === 'number' ? a.padY : 0.3) * scale : 2;
           const cssFont = a.fontFamily === 'Times Roman' ? '"Times New Roman", Times, Georgia, serif'
             : a.fontFamily === 'Courier' ? '"Courier New", Courier, monospace'
             : 'Helvetica, Arial, "Noto Sans Devanagari", "Nirmala UI", sans-serif';
@@ -444,7 +444,7 @@
             textAlign: a.align || 'left',
             background: bg,
             padding: `${padY}px ${padX}px`,
-            lineHeight: isEdit ? String(a.lineHeight || 1.15) : '1.25',
+            lineHeight: isEdit ? String(a.lineHeight || 1.04) : '1.25',
             whiteSpace: singleLineEdit ? 'pre' : 'pre-wrap',
             border: a.borderColor && a.borderColor !== 'transparent' && a.borderWidth ? `${a.borderWidth * scale}px solid ${a.borderColor}` : 'none',
           });
@@ -466,12 +466,15 @@
               } catch {}
             }, 10);
             el.addEventListener('blur', () => {
-              a.text = el.innerText.replace(/\n$/, '');
+              // Trim accidental leading/trailing empty newlines added by contentEditable
+              a.text = el.innerText.replace(/^\r?\n+|\r?\n+$/g, '');
               if (isEdit && el.offsetWidth > 0) {
                 const baseW = a.origW || a.w || 0.04;
                 a.w = Math.min(1 - a.x, Math.max(baseW, el.offsetWidth / widthPx));
               }
               if (state.editingAnnotId === a.id) state.editingAnnotId = null;
+              // Auto-deselect edit-text after finishing inline typing so white handles & outline vanish cleanly!
+              if (isEdit && state.selectedAnnot?.annotId === a.id) state.selectedAnnot = null;
               pushHistory('Edit text');
               renderAnnotationsOnPage(wrapper, pageEntry, widthPx, heightPx);
               emit('selection-change');
