@@ -228,33 +228,240 @@
     }
   }
 
+  function rgbToHex(r, g, b) {
+    const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+    return '#' + [clamp(r), clamp(g), clamp(b)].map((v) => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  /* Sample dominant background & highest-contrast ink color directly from the rendered PDF canvas */
+  function sampleRunColors(canvas, run) {
+    const fallback = { bgColor: '#ffffff', color: '#111827', bgLuminance: 255 };
+    if (!canvas || !canvas.width || !canvas.height || !run) return fallback;
+    try {
+      const cw = canvas.width;
+      const ch = canvas.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return fallback;
+
+      const x0 = Math.max(0, Math.floor(run.x * cw));
+      const y0 = Math.max(0, Math.floor(run.y * ch));
+      const x1 = Math.min(cw - 1, Math.ceil((run.x + (run.w || 0.02)) * cw));
+      const y1 = Math.min(ch - 1, Math.ceil((run.y + (run.h || 0.015)) * ch));
+      const bw = Math.max(2, x1 - x0);
+      const bh = Math.max(2, y1 - y0);
+
+      // Expand read region slightly so we can inspect a perimeter ring right outside the text glyphs
+      const ring = Math.max(2, Math.min(8, Math.round(bh * 0.22)));
+      const rx0 = Math.max(0, x0 - ring);
+      const ry0 = Math.max(0, y0 - ring);
+      const rx1 = Math.min(cw - 1, x1 + ring);
+      const ry1 = Math.min(ch - 1, y1 + ring);
+      const rw = Math.max(1, rx1 - rx0 + 1);
+      const rh = Math.max(1, ry1 - ry0 + 1);
+
+      const data = ctx.getImageData(rx0, ry0, rw, rh).data;
+      const pxAt = (gx, gy) => {
+        const lx = gx - rx0;
+        const ly = gy - ry0;
+        const off = (ly * rw + lx) * 4;
+        return [data[off], data[off + 1], data[off + 2], data[off + 3]];
+      };
+
+      // Quantized mode clustering (immune to thin borders/anti-aliasing fringes)
+      const pickDominant = (pixels, step = 12) => {
+        if (!pixels.length) return null;
+        const buckets = new Map();
+        for (const p of pixels) {
+          const key = `${Math.floor(p[0] / step)},${Math.floor(p[1] / step)},${Math.floor(p[2] / step)}`;
+          let b = buckets.get(key);
+          if (!b) { b = { count: 0, r: 0, g: 0, b: 0 }; buckets.set(key, b); }
+          b.count++;
+          b.r += p[0];
+          b.g += p[1];
+          b.b += p[2];
+        }
+        let best = null;
+        for (const b of buckets.values()) {
+          if (!best || b.count > best.count) best = b;
+        }
+        return [best.r / best.count, best.g / best.count, best.b / best.count];
+      };
+
+      // 1. Sample perimeter ring outside text bbox for exact background color
+      const bgSamples = [];
+      const bgStep = Math.max(1, Math.floor(Math.max(bw, bh) / 48));
+      for (let gx = rx0; gx <= rx1; gx += bgStep) {
+        if (y0 - ring >= 0) {
+          for (let gy = ry0; gy < Math.max(ry0 + 1, y0 - 1); gy++) bgSamples.push(pxAt(gx, gy));
+        }
+        if (y1 + 1 <= ry1) {
+          for (let gy = Math.min(ry1, y1 + 1); gy <= ry1; gy++) bgSamples.push(pxAt(gx, gy));
+        }
+      }
+      for (let gy = y0; gy <= y1; gy += bgStep) {
+        if (x0 - ring >= 0) bgSamples.push(pxAt(rx0, gy));
+        if (x1 + 1 <= rx1) bgSamples.push(pxAt(rx1, gy));
+      }
+      const bgRgb = pickDominant(bgSamples.length ? bgSamples : [pxAt(x0, y0)], 10) || [255, 255, 255];
+      const bgLum = 0.299 * bgRgb[0] + 0.587 * bgRgb[1] + 0.114 * bgRgb[2];
+
+      // 2. Sample interior pixels and cluster the strongest-contrast ink color
+      const fgCandidates = [];
+      const fxStep = Math.max(1, Math.floor(bw / 80));
+      const fyStep = Math.max(1, Math.floor(bh / 36));
+      for (let gy = y0; gy <= y1; gy += fyStep) {
+        for (let gx = x0; gx <= x1; gx += fxStep) {
+          const p = pxAt(gx, gy);
+          const dist = Math.hypot(p[0] - bgRgb[0], p[1] - bgRgb[1], p[2] - bgRgb[2]);
+          if (dist >= 36) fgCandidates.push({ p, dist });
+        }
+      }
+
+      let fgRgb;
+      if (fgCandidates.length >= 3) {
+        fgCandidates.sort((a, b) => b.dist - a.dist);
+        const topSlice = fgCandidates.slice(0, Math.max(3, Math.ceil(fgCandidates.length * 0.35))).map((x) => x.p);
+        fgRgb = pickDominant(topSlice, 14) || topSlice[0];
+      } else {
+        fgRgb = bgLum > 140 ? [17, 24, 39] : [255, 255, 255];
+      }
+
+      return {
+        bgColor: rgbToHex(bgRgb[0], bgRgb[1], bgRgb[2]),
+        color: rgbToHex(fgRgb[0], fgRgb[1], fgRgb[2]),
+        bgLuminance: Math.round(bgLum),
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  /* Render a PDF page onto an offscreen canvas (used by Find & Replace auto-color sampling) */
+  async function renderPageOffscreenCanvas(source, pageEntry, scale = 1.0) {
+    const canvas = document.createElement('canvas');
+    if (pageEntry.blank || !source) {
+      canvas.width = Math.round((pageEntry.widthPt || 595.28) * scale);
+      canvas.height = Math.round((pageEntry.heightPt || 841.89) * scale);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      return canvas;
+    }
+    const pdfPage = await source.pdfJsDoc.getPage(pageEntry.sourcePageIndex + 1);
+    const vp = pdfPage.getViewport({ scale, rotation: pageEntry.rotation });
+    canvas.width = Math.max(1, Math.round(vp.width));
+    canvas.height = Math.max(1, Math.round(vp.height));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await pdfPage.render({
+      canvasContext: ctx,
+      viewport: vp,
+      annotationMode: global.pdfjsLib?.AnnotationMode?.DISABLE ?? 0,
+    }).promise;
+    return canvas;
+  }
+
+  function mapPdfFontMeta(rawName, styleFamily) {
+    const combined = `${rawName || ''} ${styleFamily || ''}`.toLowerCase();
+    let family = 'Helvetica';
+    if (/times|georgia|cambria|garamond|palatino|baskerville|minion|serif/.test(combined) && !/sans/.test(combined)) {
+      family = 'Times Roman';
+    } else if (/courier|consolas|menlo|monaco|lucida console|mono/.test(combined)) {
+      family = 'Courier';
+    }
+    const n = String(rawName || '');
+    const bold = /bold|black|heavy|semibold|demi|extrabold|[-+_,](b|bd)\b/i.test(n) || /\b700\b|\b800\b|\b900\b/.test(combined);
+    const italic = /italic|oblique|slanted|[-+_,](i|it|ob)\b/i.test(n);
+    return { family, bold, italic };
+  }
+
   /* ===================== Text & Form Extraction ===================== */
-  async function extractPageTextRuns(pdfJsDoc, pageIndex, rotationOverride) {
+  async function extractPageTextRuns(pdfJsDoc, pageIndex, rotationOverride, opts = {}) {
+    const mergeSameLine = opts.mergeSameLine !== false;
     const page = await pdfJsDoc.getPage(pageIndex + 1);
     const vp = page.getViewport({ scale: 1, rotation: rotationOverride ?? page.rotate });
     const content = await page.getTextContent();
-    const runs = [];
+    const styles = content.styles || {};
+    const rawRuns = [];
 
     for (const item of content.items) {
       if (!item.str || !item.str.trim()) continue;
       const tx = global.pdfjsLib.Util.transform(vp.transform, item.transform);
       const fontHeight = Math.hypot(tx[2], tx[3]) || Math.abs(item.height) || 12;
-      const width = item.width * (vp.scale || 1);
-      const x = tx[4];
+      const width = Math.max(0, (item.width || 0) * (vp.scale || 1));
+      const xPt = tx[4];
       const baselineY = tx[5];
-      const y = baselineY - fontHeight * 0.85;
-      const h = fontHeight * 1.15;
+      const yPt = baselineY - fontHeight * 0.85;
+      const hPt = fontHeight * 1.15;
 
-      runs.push({
+      // Resolve real font name from pdf.js commonObjs when available (fallback to styles[fontName].fontFamily)
+      let realFontName = item.fontName || '';
+      try {
+        if (page.commonObjs && item.fontName && page.commonObjs.has(item.fontName)) {
+          const obj = page.commonObjs.get(item.fontName);
+          if (obj && obj.name) realFontName = obj.name;
+        }
+      } catch {}
+      const styleFamily = styles[item.fontName]?.fontFamily || '';
+      const meta = mapPdfFontMeta(realFontName, styleFamily);
+
+      rawRuns.push({
         str: item.str,
-        x: Math.max(0, x / vp.width),
-        y: Math.max(0, y / vp.height),
-        w: Math.min(1, Math.max(0.01, width / vp.width)),
-        h: Math.min(1, Math.max(0.01, h / vp.height)),
-        fontSizePt: fontHeight,
-        fontName: item.fontName || '',
+        xPt,
+        yPt,
+        wPt: width,
+        hPt,
+        baselineY,
+        fontSizePt: Math.round(fontHeight * 10) / 10,
+        fontName: realFontName,
+        family: meta.family,
+        bold: meta.bold,
+        italic: meta.italic,
       });
     }
+
+    // Group fragmented kerning/word runs on the same baseline into natural editable phrases
+    // while keeping separate table columns strictly split.
+    let merged = rawRuns;
+    if (mergeSameLine && rawRuns.length > 1) {
+      merged = [];
+      for (const cur of rawRuns) {
+        const prev = merged[merged.length - 1];
+        if (prev) {
+          const maxFs = Math.max(prev.fontSizePt, cur.fontSizePt);
+          const sameLine = Math.abs(cur.baselineY - prev.baselineY) <= maxFs * 0.25;
+          const sameStyle = Math.abs(cur.fontSizePt - prev.fontSizePt) <= 1.2 &&
+            cur.family === prev.family && cur.bold === prev.bold && cur.italic === prev.italic;
+          const gapPt = cur.xPt - (prev.xPt + prev.wPt);
+          const closeGap = gapPt >= -maxFs * 0.5 && gapPt <= Math.max(maxFs * 0.55, 6);
+          if (sameLine && sameStyle && closeGap) {
+            const needSpace = gapPt > maxFs * 0.14 && !/\s$/.test(prev.str) && !/^\s/.test(cur.str);
+            prev.str = prev.str + (needSpace ? ' ' : '') + cur.str;
+            const rightPt = Math.max(prev.xPt + prev.wPt, cur.xPt + cur.wPt);
+            prev.xPt = Math.min(prev.xPt, cur.xPt);
+            prev.wPt = rightPt - prev.xPt;
+            prev.yPt = Math.min(prev.yPt, cur.yPt);
+            prev.hPt = Math.max(prev.hPt, cur.hPt);
+            continue;
+          }
+        }
+        merged.push({ ...cur });
+      }
+    }
+
+    const runs = merged.map((r) => ({
+      str: r.str,
+      x: Math.max(0, r.xPt / vp.width),
+      y: Math.max(0, r.yPt / vp.height),
+      w: Math.min(1, Math.max(0.008, r.wPt / vp.width)),
+      h: Math.min(1, Math.max(0.008, r.hPt / vp.height)),
+      fontSizePt: r.fontSizePt,
+      fontName: r.fontName,
+      family: r.family,
+      bold: r.bold,
+      italic: r.italic,
+    }));
     return { runs, widthPt: vp.width, heightPt: vp.height };
   }
 
@@ -799,15 +1006,19 @@
       }
       case 'text':
       case 'edit-text': {
-        const bg = annot.bgColor || (annot.type === 'edit-text' ? '#ffffff' : 'transparent');
+        const isEdit = annot.type === 'edit-text';
+        const bg = annot.bgColor || (isEdit ? '#ffffff' : 'transparent');
         const rawText = String(annot.text || '');
         const needsUnicodeCanvas = /[^\x09\x0A\x20-\xFF]/.test(rawText);
+        const padX = isEdit ? (typeof annot.padX === 'number' ? annot.padX : 1.5) : 3;
+        const padY = isEdit ? (typeof annot.padY === 'number' ? annot.padY : 1.0) : 3;
+        const lineHeightMult = isEdit ? (annot.lineHeight || 1.15) : 1.25;
 
         // Full Unicode / Hindi Devanagari shaper via high-DPI Canvas (prevents '?' from pdf-lib WinAnsi limit!)
         if (needsUnicodeCanvas) {
           const scale = 2.5;
           const cw = Math.max(40, Math.round(box.w * scale));
-          const ch = Math.max(24, Math.round(box.h * scale));
+          const ch = Math.max(20, Math.round(box.h * scale));
           const canvas = document.createElement('canvas');
           canvas.width = cw;
           canvas.height = ch;
@@ -822,15 +1033,20 @@
             ctx.strokeRect(0, 0, cw, ch);
           }
           const fs = (annot.fontSize || 14) * scale;
-          const lh = fs * 1.32;
+          const lh = fs * (isEdit ? 1.18 : 1.32);
           ctx.font = `${annot.italic ? 'italic ' : ''}${annot.bold ? '700 ' : '400 '}${fs}px "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Kohinoor Devanagari", "Segoe UI", sans-serif`;
           ctx.fillStyle = annot.color || '#111827';
           ctx.textBaseline = 'top';
-          const pad = 4 * scale;
-          const maxW = Math.max(10, cw - pad * 2);
+          const pxPad = padX * scale;
+          const pyPad = padY * scale;
+          const maxW = Math.max(10, cw - pxPad * 2);
           const wrappedLines = [];
           for (const para of rawText.replace(/\r/g, '').split('\n')) {
             if (!para) { wrappedLines.push(''); continue; }
+            if (isEdit && !rawText.includes('\n') && box.h < (annot.fontSize || 14) * 1.9) {
+              wrappedLines.push(para);
+              continue;
+            }
             const words = para.split(/(\s+)/);
             let cur = '';
             for (const w of words) {
@@ -845,10 +1061,10 @@
             if (cur) wrappedLines.push(cur);
           }
           wrappedLines.forEach((ln, idx) => {
-            let tx = pad;
-            if (annot.align === 'center') tx = Math.max(pad, (cw - ctx.measureText(ln).width) / 2);
-            else if (annot.align === 'right') tx = Math.max(pad, cw - ctx.measureText(ln).width - pad);
-            ctx.fillText(ln, tx, pad + idx * lh);
+            let tx = pxPad;
+            if (annot.align === 'center') tx = Math.max(pxPad, (cw - ctx.measureText(ln).width) / 2);
+            else if (annot.align === 'right') tx = Math.max(pxPad, cw - ctx.measureText(ln).width - pxPad);
+            ctx.fillText(ln, tx, pyPad + idx * lh);
           });
           const pngBytes = dataUrlToUint8Array(canvas.toDataURL('image/png')).bytes;
           const img = await pdfDoc.embedPng(pngBytes);
@@ -861,10 +1077,24 @@
           break;
         }
 
+        const font = await getFont(annot.fontFamily, annot.bold, annot.italic);
+        const fontSize = annot.fontSize || 14;
+        const singleLineEdit = isEdit && !rawText.includes('\n') && box.h < fontSize * 1.9;
+        const lines = singleLineEdit ? [safeWinAnsi(rawText)] : wrapTextLines(rawText, font, fontSize, box.w - padX * 2);
+        const lineHeight = fontSize * lineHeightMult;
+        const txtColor = toPdfColor(annot.color || '#111827');
+
+        // Auto-expand cover rectangle width for single-line edited text that grew longer
+        let coverW = box.w;
+        if (singleLineEdit && lines[0]) {
+          const neededW = font.widthOfTextAtSize(lines[0], fontSize) + padX * 2;
+          if (neededW > coverW) coverW = Math.min(box.visW - annot.x * box.visW, neededW);
+        }
+
         if (bg && bg !== 'transparent') {
           page.drawRectangle({
             x: box.originBL.x, y: box.originBL.y,
-            width: box.w, height: box.h,
+            width: coverW, height: box.h,
             rotate: rotDeg,
             color: toPdfColor(bg),
             borderColor: annot.borderColor && annot.borderColor !== 'transparent' ? toPdfColor(annot.borderColor) : undefined,
@@ -874,25 +1104,20 @@
         } else if (annot.borderColor && annot.borderColor !== 'transparent' && annot.borderWidth > 0) {
           page.drawRectangle({
             x: box.originBL.x, y: box.originBL.y,
-            width: box.w, height: box.h,
+            width: coverW, height: box.h,
             rotate: rotDeg,
             borderColor: toPdfColor(annot.borderColor),
             borderWidth: annot.borderWidth,
             opacity,
           });
         }
-        const font = await getFont(annot.fontFamily, annot.bold, annot.italic);
-        const fontSize = annot.fontSize || 14;
-        const lines = wrapTextLines(rawText, font, fontSize, box.w - 6);
-        const lineHeight = fontSize * 1.25;
-        const txtColor = toPdfColor(annot.color || '#111827');
 
         lines.forEach((line, idx) => {
           const lw = font.widthOfTextAtSize(line, fontSize);
-          let localX = 3;
-          if (annot.align === 'center') localX = Math.max(2, (box.w - lw) / 2);
-          else if (annot.align === 'right') localX = Math.max(2, box.w - lw - 3);
-          const localTop = 3 + fontSize * 0.9 + idx * lineHeight;
+          let localX = padX;
+          if (annot.align === 'center') localX = Math.max(padX, (coverW - lw) / 2);
+          else if (annot.align === 'right') localX = Math.max(padX, coverW - lw - padX);
+          const localTop = padY + fontSize * (isEdit ? 0.85 : 0.9) + idx * lineHeight;
           const pt = box.toPdf(annot.x + localX / box.visW, annot.y + localTop / box.visH);
           page.drawText(line, {
             x: pt.x, y: pt.y,
@@ -1522,13 +1747,30 @@
         for (let i = 1; i < a.points.length; i++) ctx.lineTo(a.points[i].x * W, a.points[i].y * H);
         ctx.stroke();
       } else if ((a.type === 'text' || a.type === 'edit-text') && a.text) {
-        const bg = a.bgColor || (a.type === 'edit-text' ? '#ffffff' : 'transparent');
-        if (bg !== 'transparent') { ctx.fillStyle = bg; ctx.fillRect(a.x * W, a.y * H, a.w * W, a.h * H); }
-        ctx.fillStyle = a.color || '#111827';
+        const isEdit = a.type === 'edit-text';
+        const bg = a.bgColor || (isEdit ? '#ffffff' : 'transparent');
+        const pxPad = (isEdit ? (typeof a.padX === 'number' ? a.padX : 1.5) : 3) * scale;
+        const pyPad = (isEdit ? (typeof a.padY === 'number' ? a.padY : 1.0) : 3) * scale;
         const fs = (a.fontSize || 14) * scale;
-        ctx.font = `${a.italic ? 'italic ' : ''}${a.bold ? 'bold ' : ''}${fs}px ${a.fontFamily || 'Helvetica'}, sans-serif`;
+        const lh = fs * (isEdit ? (a.lineHeight || 1.15) : 1.25);
+        const fontStack = a.fontFamily === 'Times Roman' ? '"Times New Roman", Times, serif'
+          : a.fontFamily === 'Courier' ? '"Courier New", Courier, monospace'
+          : 'Helvetica, Arial, "Noto Sans Devanagari", "Nirmala UI", sans-serif';
+        ctx.font = `${a.italic ? 'italic ' : ''}${a.bold ? '700 ' : '400 '}${fs}px ${fontStack}`;
+        const lines = String(a.text).split('\n');
+        let bw = a.w * W;
+        if (isEdit && lines.length === 1) {
+          bw = Math.max(bw, ctx.measureText(lines[0]).width + pxPad * 2);
+        }
+        if (bg !== 'transparent') { ctx.fillStyle = bg; ctx.fillRect(a.x * W, a.y * H, bw, a.h * H); }
+        ctx.fillStyle = a.color || '#111827';
         ctx.textBaseline = 'top';
-        String(a.text).split('\n').forEach((ln, idx) => ctx.fillText(ln, a.x * W + 3 * scale, a.y * H + 3 * scale + idx * fs * 1.25));
+        lines.forEach((ln, idx) => {
+          let tx = a.x * W + pxPad;
+          if (a.align === 'center') tx = a.x * W + Math.max(pxPad, (bw - ctx.measureText(ln).width) / 2);
+          else if (a.align === 'right') tx = a.x * W + Math.max(pxPad, bw - ctx.measureText(ln).width - pxPad);
+          ctx.fillText(ln, tx, a.y * H + pyPad + idx * lh);
+        });
       } else if ((a.type === 'image' || a.type === 'signature') && a.dataUrl) {
         await new Promise((res) => {
           const im = new Image();
@@ -1728,6 +1970,8 @@
     readPdfOutline,
     extractPageTextRuns,
     getPageTextRunsWithOcr,
+    sampleRunColors,
+    renderPageOffscreenCanvas,
     extractPageFormFields,
     renderPageToCanvas,
     createBlankPdfBytes,
