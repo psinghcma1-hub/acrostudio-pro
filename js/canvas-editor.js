@@ -141,6 +141,12 @@
       textRunsCache.set(cacheKey, data);
     }
 
+    const pdfCanvas = wrapper.querySelector('canvas.pdf-canvas');
+    const widthPt = data.widthPt || pageEntry.widthPt || 612;
+    const heightPt = data.heightPt || pageEntry.heightPt || 792;
+    const padXPt = 1.5;
+    const padYPt = 1.0;
+
     for (const run of data.runs) {
       const box = document.createElement('div');
       box.className = 'detected-text-box';
@@ -148,28 +154,43 @@
       Object.assign(box.style, {
         left: `${run.x * 100}%`,
         top: `${run.y * 100}%`,
-        width: `${Math.max(run.w * 100, 1.5)}%`,
-        height: `${Math.max(run.h * 100, 1.2)}%`,
+        width: `${Math.max(run.w * 100, 1.2)}%`,
+        height: `${Math.max(run.h * 100, 1.0)}%`,
       });
       box.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         e.preventDefault();
+        const sampled = pdfCanvas && global.PdfEngine.sampleRunColors
+          ? global.PdfEngine.sampleRunColors(pdfCanvas, run)
+          : { bgColor: '#ffffff', color: '#111827' };
+        const padX = padXPt / widthPt;
+        const padY = padYPt / heightPt;
+        const ax = Math.max(0, run.x - padX);
+        const ay = Math.max(0, run.y - padY);
+        const aw = Math.min(1 - ax, run.w + padX * 2);
+        const ah = Math.min(1 - ay, run.h + padY * 2);
+        const isBold = typeof run.bold === 'boolean' ? run.bold : /bold/i.test(run.fontName || '');
+        const isItalic = typeof run.italic === 'boolean' ? run.italic : /italic|oblique/i.test(run.fontName || '');
         const annot = {
           id: uid('et'),
           type: 'edit-text',
-          x: Math.max(0, run.x - 0.004),
-          y: Math.max(0, run.y - 0.003),
-          w: Math.min(1 - run.x, Math.max(run.w + 0.03, 0.14)),
-          h: Math.max(run.h + 0.01, 0.028),
+          x: ax,
+          y: ay,
+          w: aw,
+          origW: aw,
+          h: ah,
+          padX: padXPt,
+          padY: padYPt,
+          lineHeight: 1.15,
           text: run.str,
-          fontFamily: state.toolProps.fontFamily || 'Helvetica',
-          fontSize: Math.max(7, Math.min(48, Math.round(run.fontSizePt))),
-          color: '#111827',
-          bgColor: '#ffffff',
+          fontFamily: run.family || state.toolProps.fontFamily || 'Helvetica',
+          fontSize: Math.max(6, Math.min(72, Math.round((run.fontSizePt || 12) * 10) / 10)),
+          color: sampled.color,
+          bgColor: sampled.bgColor,
           borderColor: 'transparent',
           borderWidth: 0,
-          bold: /bold/i.test(run.fontName),
-          italic: /italic|oblique/i.test(run.fontName),
+          bold: isBold,
+          italic: isItalic,
           align: 'left',
           opacity: 1,
           rotation: 0,
@@ -403,19 +424,34 @@
           break;
         case 'text':
         case 'edit-text': {
+          const isEdit = a.type === 'edit-text';
           el.classList.add('annot-obj-text');
+          if (isEdit) el.classList.add('annot-obj-edit-text');
           if (isEditing) el.classList.add('editing');
-          const bg = a.bgColor || (a.type === 'edit-text' ? '#ffffff' : 'transparent');
+          const bg = a.bgColor || (isEdit ? '#ffffff' : 'transparent');
+          const padX = isEdit ? (typeof a.padX === 'number' ? a.padX : 1.5) * scale : 4;
+          const padY = isEdit ? (typeof a.padY === 'number' ? a.padY : 1.0) * scale : 2;
+          const cssFont = a.fontFamily === 'Times Roman' ? '"Times New Roman", Times, Georgia, serif'
+            : a.fontFamily === 'Courier' ? '"Courier New", Courier, monospace'
+            : 'Helvetica, Arial, "Noto Sans Devanagari", "Nirmala UI", sans-serif';
+          const singleLineEdit = isEdit && !String(a.text || '').includes('\n');
           Object.assign(el.style, {
-            fontFamily: `${a.fontFamily || 'Helvetica'}, Arial, sans-serif`,
+            fontFamily: cssFont,
             fontSize: `${(a.fontSize || 14) * scale}px`,
             color: a.color || '#111827',
             fontWeight: a.bold ? '700' : '400',
             fontStyle: a.italic ? 'italic' : 'normal',
             textAlign: a.align || 'left',
             background: bg,
+            padding: `${padY}px ${padX}px`,
+            lineHeight: isEdit ? String(a.lineHeight || 1.15) : '1.25',
+            whiteSpace: singleLineEdit ? 'pre' : 'pre-wrap',
             border: a.borderColor && a.borderColor !== 'transparent' && a.borderWidth ? `${a.borderWidth * scale}px solid ${a.borderColor}` : 'none',
           });
+          if (singleLineEdit) {
+            el.style.width = 'auto';
+            el.style.minWidth = `${(a.origW || a.w || 0.04) * 100}%`;
+          }
           el.textContent = a.text || '';
           if (isEditing) {
             el.contentEditable = 'true';
@@ -430,7 +466,11 @@
               } catch {}
             }, 10);
             el.addEventListener('blur', () => {
-              a.text = el.innerText;
+              a.text = el.innerText.replace(/\n$/, '');
+              if (isEdit && el.offsetWidth > 0) {
+                const baseW = a.origW || a.w || 0.04;
+                a.w = Math.min(1 - a.x, Math.max(baseW, el.offsetWidth / widthPx));
+              }
               if (state.editingAnnotId === a.id) state.editingAnnotId = null;
               pushHistory('Edit text');
               renderAnnotationsOnPage(wrapper, pageEntry, widthPx, heightPx);
