@@ -251,7 +251,8 @@
 
   /* ===================== 1. WORD (.docx) → PDF ===================== */
   async function convertWordToPdfBytes(arrayBuffer, fileName = 'Document.docx') {
-    if (!global.mammoth) throw new Error('Mammoth Word library is not loaded.');
+    await global.AcroLoader?.ensureMammoth();
+    if (!global.mammoth) throw new Error('Mammoth Word library failed to load.');
     const res = await global.mammoth.convertToHtml({ arrayBuffer });
     const parser = new DOMParser();
     const doc = parser.parseFromString(`<body>${res.value}</body>`, 'text/html');
@@ -373,7 +374,8 @@
 
   /* ===================== 2. EXCEL (.xlsx/.xls/.csv) → PDF ===================== */
   async function readExcelWorkbook(arrayBuffer) {
-    if (!global.XLSX) throw new Error('SheetJS Excel library is not loaded.');
+    await global.AcroLoader?.ensureXlsx();
+    if (!global.XLSX) throw new Error('SheetJS Excel library failed to load.');
     return global.XLSX.read(arrayBuffer, { type: 'array' });
   }
 
@@ -498,7 +500,8 @@
 
   /* ===================== 5. PDF → EXCEL (.xlsx) ===================== */
   async function convertCurrentPdfToExcelBlob(pages, sources) {
-    if (!global.XLSX) throw new Error('SheetJS Excel library is not loaded.');
+    await global.AcroLoader?.ensureXlsx();
+    if (!global.XLSX) throw new Error('SheetJS Excel library failed to load.');
     const wb = global.XLSX.utils.book_new();
 
     for (let i = 0; i < pages.length; i++) {
