@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -138,129 +138,109 @@
       <!-- Dynamic tool buttons populated by app.js based on active mode -->
     </div>
 
-    <!-- Home / Welcome Screen -->
+    <!-- Home / Welcome Screen (Clean, Simple & Sober) -->
     <main id="home-screen" class="home-screen">
       <div class="home-inner">
-        <div class="home-hero">
-          <div class="home-hero-badge">
-            <i data-lucide="shield-check"></i>
-            <span>100% Local &amp; Private — Files never leave your browser</span>
+        <section class="home-hero">
+          <div class="drop-zone-card home-drop-hero" id="home-drop-zone">
+            <div class="home-drop-icon"><i data-lucide="file-up"></i></div>
+            <h2 class="home-title">AcroStudio Pro</h2>
+            <p class="home-subtitle">Drop PDF, Word, Excel or images here — private, runs locally in your browser</p>
+            <div class="home-cta-row">
+              <button id="home-btn-open" class="hero-btn hero-btn-primary">
+                <i data-lucide="upload"></i><span>Open PDF File</span>
+              </button>
+              <button id="home-btn-sample" class="hero-btn hero-btn-secondary">
+                <i data-lucide="file-text"></i><span>Try Sample Multi-Page PDF</span>
+              </button>
+              <button id="home-btn-blank" class="hero-btn hero-btn-ghost">
+                <i data-lucide="file-plus"></i><span>Blank PDF</span>
+              </button>
+            </div>
           </div>
-          <p>Edit existing text, annotate, sign, fill forms, organize pages, permanently redact sensitive data, watermark, compress, merge, split, and convert — all in one sleek workspace.</p>
-          <div class="home-cta-row">
-            <button id="home-btn-open" class="hero-btn hero-btn-primary">
-              <i data-lucide="upload"></i><span>Open PDF File</span>
-            </button>
-            <button id="home-btn-sample" class="hero-btn hero-btn-secondary">
-              <i data-lucide="sparkles"></i><span>Try Sample Multi-Page PDF</span>
-            </button>
-            <button id="home-btn-blank" class="hero-btn hero-btn-ghost">
-              <i data-lucide="file-plus"></i><span>Blank PDF</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="drop-zone-card" id="home-drop-zone">
-          <i data-lucide="file-up"></i>
-          <div>
-            <strong>Drop PDF, Word, Excel or images here to open</strong>
-            <span>Supports PDF, .docx, .xlsx, .csv, PNG, JPG &amp; WebP — 100% private</span>
-          </div>
-        </div>
+        </section>
 
         <div class="home-section-label">Quick Tools</div>
-        <div class="tool-card-grid">
-          <button class="tool-card" data-home-action="edit">
-            <span class="tc-icon tc-red"><i data-lucide="file-pen-line"></i></span>
+        <div class="tool-card-grid tool-card-grid-sober">
+          <button class="tool-card tool-card-sober" data-home-action="edit">
+            <span class="tc-icon"><i data-lucide="file-pen-line"></i></span>
             <strong>Edit PDF Text &amp; Images</strong>
-            <span>Modify existing text inline, add boxes, images &amp; links</span>
           </button>
-          <button class="tool-card" data-home-action="combine">
-            <span class="tc-icon tc-blue"><i data-lucide="layers"></i></span>
-            <strong>Merge / Combine PDFs</strong>
-            <span>Join multiple PDFs &amp; images in any custom order</span>
+          <button class="tool-card tool-card-sober" data-home-action="combine">
+            <span class="tc-icon"><i data-lucide="layers"></i></span>
+            <strong>Merge PDFs</strong>
           </button>
-          <button class="tool-card" data-home-action="split">
-            <span class="tc-icon tc-purple"><i data-lucide="scissors"></i></span>
+          <button class="tool-card tool-card-sober" data-home-action="split">
+            <span class="tc-icon"><i data-lucide="scissors"></i></span>
             <strong>Split &amp; Extract Pages</strong>
-            <span>Split by range, every N pages, or export to ZIP</span>
           </button>
-          <button class="tool-card" data-home-action="organize">
-            <span class="tc-icon tc-amber"><i data-lucide="layout-grid"></i></span>
-            <strong>Organize Pages</strong>
-            <span>Drag-reorder, rotate, duplicate, crop, insert &amp; delete</span>
-          </button>
-          <button class="tool-card" data-home-action="sign">
-            <span class="tc-icon tc-green"><i data-lucide="pen-tool"></i></span>
+          <button class="tool-card tool-card-sober" data-home-action="sign">
+            <span class="tc-icon"><i data-lucide="pen-tool"></i></span>
             <strong>Fill Forms &amp; E-Sign</strong>
-            <span>Draw/type/upload signatures &amp; fill native PDF forms</span>
           </button>
-          <button class="tool-card" data-home-action="redact">
-            <span class="tc-icon tc-slate"><i data-lucide="shield-alert"></i></span>
-            <strong>Permanent Redact</strong>
-            <span>Search &amp; redact SSNs, emails, text — truly stripped</span>
+          <button class="tool-card tool-card-sober" data-home-action="converter">
+            <span class="tc-icon"><i data-lucide="arrow-left-right"></i></span>
+            <strong>Word, Excel &amp; Image Converter</strong>
           </button>
-          <button class="tool-card" data-home-action="images-to-pdf">
-            <span class="tc-icon tc-cyan"><i data-lucide="images"></i></span>
-            <strong>Images to PDF</strong>
-            <span>Convert JPG/PNG/WebP photos into a print-ready PDF</span>
-          </button>
-          <button class="tool-card" data-home-action="compress">
-            <span class="tc-icon tc-orange"><i data-lucide="minimize-2"></i></span>
-            <strong>Compress &amp; Watermark</strong>
-            <span>Shrink file size, add Bates, headers, footers &amp; stamps</span>
-          </button>
-          <button class="tool-card" data-home-action="ocr">
-            <span class="tc-icon tc-green"><i data-lucide="scan-text"></i></span>
+          <button class="tool-card tool-card-sober" data-home-action="ocr">
+            <span class="tc-icon"><i data-lucide="scan-text"></i></span>
             <strong>OCR Text Recognition</strong>
-            <span>Convert scans &amp; image PDFs into searchable, editable text</span>
           </button>
-          <button class="tool-card" data-home-action="converter">
-            <span class="tc-icon tc-blue"><i data-lucide="file-spreadsheet"></i></span>
-            <strong>Word &amp; Excel Converter</strong>
-            <span>Word ↔ PDF, Excel ↔ PDF, Excel → Word &amp; PDF → Excel</span>
+          <button class="tool-card tool-card-sober" data-home-action="images-to-pdf">
+            <span class="tc-icon"><i data-lucide="images"></i></span>
+            <strong>Images to PDF</strong>
           </button>
-          <button class="tool-card" data-home-action="print-tools">
-            <span class="tc-icon tc-purple"><i data-lucide="layout-template"></i></span>
-            <strong>N-Up, Resize &amp; Grayscale</strong>
-            <span>2/4 pages per sheet, change page size (A4/Letter), B&amp;W toner saver</span>
-          </button>
-          <button class="tool-card" data-home-action="batch">
-            <span class="tc-icon tc-cyan"><i data-lucide="files"></i></span>
-            <strong>Batch Process PDFs</strong>
-            <span>Compress, watermark, B&amp;W, sanitize or convert 50+ PDFs to ZIP</span>
-          </button>
-          <button class="tool-card" data-home-action="compare">
-            <span class="tc-icon tc-red"><i data-lucide="git-compare-arrows"></i></span>
-            <strong>Compare Two PDFs</strong>
-            <span>Visual pixel diff overlay &amp; line-by-line added/removed text diff</span>
-          </button>
-          <button class="tool-card" data-home-action="templates">
-            <span class="tc-icon tc-amber"><i data-lucide="file-badge"></i></span>
-            <strong>Templates &amp; Deskew</strong>
-            <span>Invoice, Resume, Agenda, Letterhead, Grid paper &amp; tilt straighten</span>
-          </button>
-          <button class="tool-card" data-home-action="scanner">
-            <span class="tc-icon tc-green"><i data-lucide="camera"></i></span>
-            <strong>Camera Document Scanner</strong>
-            <span>Scan bills &amp; notes with phone camera → Magic B&amp;W → PDF + OCR</span>
-          </button>
-          <button class="tool-card" data-home-action="invoice-extract">
-            <span class="tc-icon tc-orange"><i data-lucide="receipt"></i></span>
-            <strong>GST / Invoice Extractor</strong>
-            <span>Auto-pull Invoice #, Date, GSTIN, PAN &amp; Total straight to Excel</span>
-          </button>
-          <button class="tool-card" data-home-action="preflight">
-            <span class="tc-icon tc-blue"><i data-lucide="clipboard-check"></i></span>
-            <strong>Accessibility &amp; Preflight</strong>
-            <span>Audit title, OCR text, bookmarks, page sizes &amp; privacy metadata</span>
-          </button>
-          <button class="tool-card" data-home-action="ai-assistant">
-            <span class="tc-icon tc-purple"><i data-lucide="sparkles"></i></span>
-            <strong>Google AI PDF Assistant</strong>
-            <span>Summarize, ask Q&amp;A, translate &amp; Vision handwriting OCR (Gemini)</span>
+          <button class="tool-card tool-card-sober" data-home-action="compress">
+            <span class="tc-icon"><i data-lucide="minimize-2"></i></span>
+            <strong>Compress &amp; Watermark</strong>
           </button>
         </div>
+
+        <details class="more-tools-panel">
+          <summary><span>More tools</span><i data-lucide="chevron-down"></i></summary>
+          <div class="tool-card-grid tool-card-grid-sober" style="margin-top:12px">
+            <button class="tool-card tool-card-sober" data-home-action="organize">
+              <span class="tc-icon"><i data-lucide="layout-grid"></i></span>
+              <strong>Organize Pages</strong>
+            </button>
+            <button class="tool-card tool-card-sober" data-home-action="redact">
+              <span class="tc-icon"><i data-lucide="shield-alert"></i></span>
+              <strong>Permanent Redact</strong>
+            </button>
+            <button class="tool-card tool-card-sober" data-home-action="print-tools">
+              <span class="tc-icon"><i data-lucide="layout-template"></i></span>
+              <strong>N-Up, Resize &amp; Grayscale</strong>
+            </button>
+            <button class="tool-card tool-card-sober" data-home-action="batch">
+              <span class="tc-icon"><i data-lucide="files"></i></span>
+              <strong>Batch Process PDFs</strong>
+            </button>
+            <button class="tool-card tool-card-sober" data-home-action="compare">
+              <span class="tc-icon"><i data-lucide="git-compare-arrows"></i></span>
+              <strong>Compare Two PDFs</strong>
+            </button>
+            <button class="tool-card tool-card-sober" data-home-action="templates">
+              <span class="tc-icon"><i data-lucide="file-badge"></i></span>
+              <strong>Templates &amp; Deskew</strong>
+            </button>
+            <button class="tool-card tool-card-sober" data-home-action="scanner">
+              <span class="tc-icon"><i data-lucide="camera"></i></span>
+              <strong>Camera Document Scanner</strong>
+            </button>
+            <button class="tool-card tool-card-sober" data-home-action="invoice-extract">
+              <span class="tc-icon"><i data-lucide="receipt"></i></span>
+              <strong>GST / Invoice Extractor</strong>
+            </button>
+            <button class="tool-card tool-card-sober" data-home-action="preflight">
+              <span class="tc-icon"><i data-lucide="clipboard-check"></i></span>
+              <strong>Accessibility &amp; Preflight</strong>
+            </button>
+            <button class="tool-card tool-card-sober" data-home-action="ai-assistant">
+              <span class="tc-icon"><i data-lucide="sparkles"></i></span>
+              <strong>Google AI PDF Assistant</strong>
+            </button>
+          </div>
+        </details>
 
         <div id="recent-files-wrap" class="recent-wrap" hidden>
           <div class="home-section-label">Recent Sessions (Info Only)</div>
