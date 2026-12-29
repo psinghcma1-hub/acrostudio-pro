@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.psinghcma1_hub.acrostudiopro",
+        "sha256_cert_fingerprints": ["6F:3C:35:23:F0:28:50:3A:7B:47:C9:EF:71:0A:21:FA:C0:BA:5D:07:9B:E0:28:57:55:97:86:5F:90:47:6C:9F"]
+      }
+    }]
