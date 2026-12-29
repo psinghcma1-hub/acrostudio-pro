@@ -626,6 +626,11 @@
           <option value="each">Each page as its own PDF (ZIP)</option>
           <option value="odd">Extract Odd pages only</option>
           <option value="even">Extract Even pages only</option>
+          <option value="size">Split by Max File Size (MB → ZIP)</option>
+          <option value="bookmarks">Split by Bookmarks (→ ZIP)</option>
+          <option value="half-v">Split Half Vertically (2-up Book Scans)</option>
+          <option value="half-h">Split Half Horizontally (Top / Bottom)</option>
+          <option value="alternate">Alternate &amp; Mix (Odd + Reversed Even)</option>
         </select>
       </div>
       <div class="form-field" id="split-range-wrap">
@@ -636,23 +641,36 @@
         <label>Pages per split file</label>
         <input id="split-every" type="number" class="insp-input" value="2" min="1" max="${total}" />
       </div>
+      <div class="form-field" id="split-size-wrap" hidden>
+        <label>Target Max Size per PDF (MB)</label>
+        <input id="split-size-mb" type="number" class="insp-input" value="2" min="0.2" step="0.5" max="100" />
+      </div>
+      <div id="split-alt-wrap" hidden style="display:flex;flex-direction:column;gap:8px">
+        <div class="form-field">
+          <label>Back-side / Even PDF to interleave with active PDF</label>
+          <input id="split-alt-file" type="file" accept=".pdf,application/pdf" class="insp-input" />
+        </div>
+        <label class="chk-sm"><input type="checkbox" id="split-alt-rev" checked /> Reverse back-side pages (standard duplex stack)</label>
+      </div>
     `;
     const footer = `
       <button class="mini-btn" id="split-cancel">Cancel</button>
       <button class="mini-btn mini-btn-primary" id="split-go">Split &amp; Download</button>
     `;
-    const root = openModal('Split / Extract Pages', body, footer, 'modal-sm');
+    const root = openModal('Split, Half-Cut & Alternate Mix', body, footer, 'modal-sm');
     const modeSel = root.querySelector('#split-mode');
     modeSel.onchange = () => {
       root.querySelector('#split-range-wrap').hidden = modeSel.value !== 'range';
       root.querySelector('#split-every-wrap').hidden = modeSel.value !== 'every';
+      root.querySelector('#split-size-wrap').hidden = modeSel.value !== 'size';
+      root.querySelector('#split-alt-wrap').hidden = modeSel.value !== 'alternate';
     };
     root.querySelector('#split-cancel').onclick = closeModal;
     root.querySelector('#split-go').onclick = async () => {
       const mode = modeSel.value;
       const base = state.fileName.replace(/\.pdf$/i, '');
       try {
-        global.AcroApp?.setLoading(true, 'Splitting PDF...');
+        global.AcroApp?.setLoading(true, 'Processing PDF split...');
         if (mode === 'range' || mode === 'odd' || mode === 'even') {
           const rStr = mode === 'range' ? root.querySelector('#split-range').value : mode;
           const idxs = [...global.PdfEngine.parsePageRanges(rStr, total)].sort((a, b) => a - b);
@@ -661,6 +679,57 @@
           const bytes = await global.PdfEngine.exportPdf({ pages: subPages });
           downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${base}_extracted.pdf`);
           global.AcroApp?.toast(`Extracted ${idxs.length} page(s)!`, 'success');
+        } else if (mode === 'half-v' || mode === 'half-h') {
+          const curBytes = await global.PdfEngine.exportPdf({ applyRedactions: true });
+          const bytes = await global.PdfEngine.splitPagesInHalfBytes(curBytes, mode === 'half-h' ? 'horizontal' : 'vertical');
+          downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${base}_halves.pdf`);
+          global.AcroApp?.toast('Split pages in half successfully!', 'success');
+        } else if (mode === 'alternate') {
+          const f = root.querySelector('#split-alt-file').files?.[0];
+          if (!f) throw new Error('Select a second PDF to interleave with.');
+          const curBytes = await global.PdfEngine.exportPdf({ applyRedactions: true });
+          const backBytes = new Uint8Array(await f.arrayBuffer());
+          const rev = root.querySelector('#split-alt-rev').checked;
+          const bytes = await global.PdfEngine.alternateMixPdfsBytes(curBytes, backBytes, rev);
+          downloadBlob(new Blob([bytes], { type: 'application/pdf' }), `${base}_mixed.pdf`);
+          global.AcroApp?.toast('Alternated & mixed PDFs successfully!', 'success');
+        } else if (mode === 'size') {
+          const maxBytes = Math.max(100000, (parseFloat(root.querySelector('#split-size-mb').value) || 2) * 1024 * 1024);
+          const zip = new global.JSZip();
+          let chunk = [], part = 1;
+          for (let i = 0; i < total; i++) {
+            const candidate = [...chunk, state.pages[i]];
+            const bytes = await global.PdfEngine.exportPdf({ pages: candidate });
+            if (chunk.length > 0 && bytes.length > maxBytes) {
+              const prevBytes = await global.PdfEngine.exportPdf({ pages: chunk });
+              zip.file(`${base}_part${String(part++).padStart(2, '0')}.pdf`, prevBytes);
+              chunk = [state.pages[i]];
+            } else {
+              chunk = candidate;
+            }
+          }
+          if (chunk.length) {
+            const finalBytes = await global.PdfEngine.exportPdf({ pages: chunk });
+            zip.file(`${base}_part${String(part++).padStart(2, '0')}.pdf`, finalBytes);
+          }
+          const blob = await zip.generateAsync({ type: 'blob' });
+          downloadBlob(blob, `${base}_by_size.zip`);
+          global.AcroApp?.toast(`Created ZIP with ${part - 1} size-limited PDF(s)!`, 'success');
+        } else if (mode === 'bookmarks') {
+          const bms = (state.customBookmarks || []).slice().sort((a, b) => a.pageIndex - b.pageIndex);
+          if (!bms.length) throw new Error('No bookmarks found. Add bookmarks first via the Bookmarks panel (+ button).');
+          const starts = [...new Set([0, ...bms.map((b) => Math.max(0, Math.min(total - 1, b.pageIndex)))])].sort((a, b) => a - b);
+          const zip = new global.JSZip();
+          for (let s = 0; s < starts.length; s++) {
+            const lo = starts[s];
+            const hi = s + 1 < starts.length ? starts[s + 1] : total;
+            const label = (bms.find((b) => b.pageIndex === lo)?.title || `Section_${s + 1}`).replace(/[^\w\-]+/g, '_').slice(0, 40);
+            const bytes = await global.PdfEngine.exportPdf({ pages: state.pages.slice(lo, hi) });
+            zip.file(`${String(s + 1).padStart(2, '0')}_${label}.pdf`, bytes);
+          }
+          const blob = await zip.generateAsync({ type: 'blob' });
+          downloadBlob(blob, `${base}_by_bookmarks.zip`);
+          global.AcroApp?.toast(`Split into ${starts.length} PDF(s) by bookmarks!`, 'success');
         } else {
           const step = mode === 'each' ? 1 : Math.max(1, parseInt(root.querySelector('#split-every').value, 10) || 1);
           const zip = new global.JSZip();
@@ -1662,6 +1731,90 @@
     };
   }
 
+  /* ===================== 20. Global Find & Replace Across Entire PDF (Sejda Signature Feature!) ===================== */
+  function openFindReplaceModal() {
+    if (!state.hasDoc) return global.AcroApp?.toast('Open a PDF first', 'warning');
+    const body = `
+      <p style="margin:0;color:var(--text-secondary);font-size:12.5px">
+        Replace every occurrence of a word or phrase across all pages in one click (covers original text cleanly and places styled replacement text; works with OCR text too!).
+      </p>
+      <div class="insp-grid-2">
+        <div class="form-field"><label>Find Text</label><input id="fr-find" class="insp-input" placeholder="e.g. 2025" /></div>
+        <div class="form-field"><label>Replace With</label><input id="fr-replace" class="insp-input" placeholder="e.g. 2026" /></div>
+      </div>
+      <div class="insp-row">
+        <label class="chk-sm"><input type="checkbox" id="fr-case" /> Match case</label>
+        <div style="display:flex;align-items:center;gap:6px">
+          <label class="muted-sm">Cover Color</label>
+          <input id="fr-bg" type="color" class="insp-color" value="#ffffff" />
+        </div>
+      </div>
+      <div id="fr-status" class="muted-sm"></div>
+    `;
+    const footer = `
+      <button class="mini-btn" id="fr-cancel">Cancel</button>
+      <button class="mini-btn mini-btn-primary" id="fr-go"><i data-lucide="replace-all"></i> Replace All</button>
+    `;
+    const root = openModal('Find & Replace Text', body, footer, 'modal-sm');
+    root.querySelector('#fr-cancel').onclick = closeModal;
+
+    root.querySelector('#fr-go').onclick = async () => {
+      const findStr = root.querySelector('#fr-find').value;
+      const repStr = root.querySelector('#fr-replace').value;
+      if (!findStr) return global.AcroApp?.toast('Enter text to find', 'warning');
+      const matchCase = root.querySelector('#fr-case').checked;
+      const bgColor = root.querySelector('#fr-bg').value;
+      const re = new RegExp(findStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), matchCase ? 'g' : 'gi');
+      let count = 0;
+
+      for (const pe of state.pages) {
+        if (pe.blank && !pe.ocrWords?.length) continue;
+        const src = state.sources.get(pe.sourceId);
+        const { runs } = await global.PdfEngine.getPageTextRunsWithOcr(pe, src);
+        for (const r of runs || []) {
+          const orig = r.str || r.text || '';
+          re.lastIndex = 0;
+          if (re.test(orig)) {
+            re.lastIndex = 0;
+            const replaced = orig.replace(re, repStr);
+            pe.annotations.push({
+              id: uid('et'),
+              type: 'edit-text',
+              x: Math.max(0, r.x - 0.002),
+              y: Math.max(0, r.y - 0.002),
+              w: Math.min(1 - r.x, Math.max(r.w + 0.02, 0.08)),
+              h: Math.max(r.h + 0.006, 0.024),
+              text: replaced,
+              fontFamily: state.toolProps.fontFamily || 'Helvetica',
+              fontSize: Math.max(7, Math.min(48, Math.round(r.fontSizePt || 12))),
+              color: '#111827',
+              bgColor,
+              borderColor: 'transparent',
+              borderWidth: 0,
+              bold: /bold/i.test(r.fontName || ''),
+              italic: /italic|oblique/i.test(r.fontName || ''),
+              align: 'left',
+              opacity: 1,
+              rotation: 0,
+            });
+            count++;
+          }
+        }
+      }
+
+      if (count > 0) {
+        pushHistory(`Replace "${findStr}" (${count})`);
+        emit('render-all-annots');
+        emit('selection-change');
+        global.AcroApp?.toast(`Replaced ${count} occurrence(s) across PDF!`, 'success');
+        closeModal();
+      } else {
+        root.querySelector('#fr-status').textContent = `No matches found for "${findStr}".`;
+      }
+    };
+    setTimeout(() => root.querySelector('#fr-find')?.focus(), 20);
+  }
+
   global.AcroModals = {
     openModal,
     closeModal,
@@ -1685,5 +1838,6 @@
     openOcrModal,
     openConverterHubModal,
     openPrintToolsModal,
+    openFindReplaceModal,
   };
 })(window);
