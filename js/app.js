@@ -412,9 +412,9 @@
     $('#st-export')?.addEventListener('click', () => Modals.openExportModal());
   }
 
-  function setTool(tool) {
+  function setTool(tool, keepEditing = false) {
     state.activeTool = tool;
-    state.editingAnnotId = null;
+    if (!keepEditing) state.editingAnnotId = null;
     const container = $('#pages-container');
     container.className = 'pages-container' + (state.viewMode === 'two' ? ' two-page' : '') + ` tool-${tool}`;
     $('#pdf-viewport').classList.toggle('hand-cursor', tool === 'hand');
@@ -1472,7 +1472,7 @@
     });
 
     // State bus listeners
-    on('tool-change', () => setTool(state.activeTool));
+    on('tool-change', (opts) => setTool(state.activeTool, !!opts?.keepEditing));
     on('selection-change', () => { updateInspector(); updateCommentsPanel(); });
     on('render-all-annots', () => renderAllAnnotations());
     on('render-annots', ({ pageUid }) => {
