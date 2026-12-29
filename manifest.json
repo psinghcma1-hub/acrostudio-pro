@@ -2,7 +2,7 @@
   "id": "./",
   "name": "AcroStudio Pro — Complete PDF Editor",
   "short_name": "AcroStudio",
-  "description": "100% private in-browser PDF editor: edit text, find & replace, merge, split half, alternate & mix, fill forms, e-sign, redact, Word/Excel convert, offline English & Hindi OCR & Cloud Sync.",
+  "description": "100% private in-browser PDF editor: edit text, find & replace, merge, split by text/half, fill forms, e-sign, redact, watermark, Word/Excel/PPT/HTML/Image converter, repair PDF, offline Batch OCR (EN/HI) & Cloud Sync.",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",
@@ -10,7 +10,7 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#14161a",
+  "background_color": "#f8fafc",
   "theme_color": "#e1251b",
   "categories": ["productivity", "utilities", "business"],
   "screenshots": [
