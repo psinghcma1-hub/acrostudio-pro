@@ -430,6 +430,85 @@
     return await canvasesToPdfBytes(pages, widthPt, heightPt, fileName.replace(/\.(xlsx?|csv)$/i, ''));
   }
 
+  /* ===================== 3b. EXCEL (.xlsx/.xls/.csv) → IMAGES (PNG / JPG / WebP / ZIP) ===================== */
+  async function convertExcelToImages(arrayBuffer, fileName = 'Spreadsheet.xlsx', opts = {}) {
+    const {
+      sheetName = '__ALL__',
+      orientation = 'landscape',
+      format = 'png',
+      dpi = 180,
+      quality = 0.92,
+      maxRowsPerSheet = 1000,
+    } = opts;
+    const wb = await readExcelWorkbook(arrayBuffer);
+    const names = sheetName === '__ALL__' ? wb.SheetNames : [sheetName].filter((n) => wb.SheetNames.includes(n));
+    if (!names.length) throw new Error('No worksheets found.');
+
+    const widthPt = orientation === 'landscape' ? 841.89 : 595.28;
+    const heightPt = orientation === 'landscape' ? 595.28 : 841.89;
+    const dpiScale = Math.max(1.2, Math.min(3.0, (Number(dpi) || 180) / 72));
+    const pwPx = Math.round(widthPt * dpiScale);
+    const phPx = Math.round(heightPt * dpiScale);
+    const margin = Math.round(32 * dpiScale);
+
+    const pages = [];
+    for (let sIdx = 0; sIdx < names.length; sIdx++) {
+      const sName = names[sIdx];
+      const ws = wb.Sheets[sName];
+      const rows = global.XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+      const nonEmpty = rows.filter((r) => r.some((cell) => String(cell).trim() !== ''));
+
+      const pg = makePageCanvas(pwPx, phPx);
+      pages.push({ canvas: pg.canvas, sheetName: sName });
+      const stateObj = { ctx: pg.ctx, y: margin, rowAlt: 0 };
+
+      stateObj.ctx.fillStyle = '#0f172a';
+      stateObj.ctx.font = `700 ${15 * dpiScale}px "Segoe UI", "Nirmala UI", Arial, sans-serif`;
+      stateObj.ctx.textBaseline = 'top';
+      stateObj.ctx.fillText(`Sheet: ${sName}`, margin, stateObj.y);
+      stateObj.y += 24 * dpiScale;
+
+      if (nonEmpty.length) {
+        const subCanvases = [];
+        drawTableOnPages(subCanvases, stateObj, nonEmpty, { pwPx, phPx, margin, fontScale: dpiScale * 0.72, maxRowsPerSheet });
+        subCanvases.forEach((sc) => pages.push({ canvas: sc, sheetName: sName }));
+      } else {
+        stateObj.ctx.fillStyle = '#64748b';
+        stateObj.ctx.font = `${11 * dpiScale}px "Segoe UI", Arial, sans-serif`;
+        stateObj.ctx.fillText('(Empty sheet)', margin, stateObj.y);
+      }
+    }
+
+    // Subtle footer with sheet name & page number on every exported image
+    pages.forEach((p, idx) => {
+      const fctx = p.canvas.getContext('2d');
+      fctx.font = `${8.5 * dpiScale}px "Segoe UI", Arial, sans-serif`;
+      fctx.fillStyle = '#64748b';
+      fctx.textAlign = 'right';
+      fctx.fillText(`${p.sheetName}  •  Image ${idx + 1} of ${pages.length}`, pwPx - margin, phPx - margin * 0.45);
+    });
+
+    const mime = format === 'jpg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+    const ext = format === 'jpg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
+    const baseName = fileName.replace(/\.(xlsx?|csv)$/i, '') || 'spreadsheet';
+
+    if (pages.length === 1) {
+      const blob = await new Promise((r) => pages[0].canvas.toBlob(r, mime, quality));
+      global.PdfEngine.downloadBlob(blob, `${baseName}.${ext}`);
+      return { count: 1, zip: false, filename: `${baseName}.${ext}` };
+    }
+
+    const zip = new global.JSZip();
+    pages.forEach((p, idx) => {
+      const safeSheet = String(p.sheetName || 'sheet').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 28);
+      const dataUrl = p.canvas.toDataURL(mime, quality);
+      zip.file(`${baseName}_${String(idx + 1).padStart(2, '0')}_${safeSheet}.${ext}`, dataUrl.split(',')[1], { base64: true });
+    });
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    global.PdfEngine.downloadBlob(zipBlob, `${baseName}_images.zip`);
+    return { count: pages.length, zip: true, filename: `${baseName}_images.zip` };
+  }
+
   /* ===================== 3. EXCEL (.xlsx/.xls/.csv) → WORD (.docx) ===================== */
   async function convertExcelToWordBlob(arrayBuffer, fileName = 'Spreadsheet.xlsx', opts = {}) {
     const { sheetName = '__ALL__', maxRowsPerSheet = 1000 } = opts;
@@ -489,7 +568,7 @@
         ln.items.sort((a, b) => a.x - b.x);
         const text = ln.items.map((it) => it.str || it.text || '').join(' ').replace(/\s+/g, ' ').trim();
         if (!text) continue;
-        const isBold = ln.items.some((it) => /bold/i.test(it.fontName || ''));
+        const isBold = ln.items.some((it) => it.bold || /bold/i.test(it.fontName || ''));
         if (ln.maxFs >= 17) parts.push(docxParagraphXml(text, { heading: 'Heading1', bold: true, sizeHalfPt: Math.round(ln.maxFs * 2), spaceAfter: 100 }));
         else if (ln.maxFs >= 13.5 && text.length < 120) parts.push(docxParagraphXml(text, { heading: 'Heading2', bold: true, sizeHalfPt: Math.round(ln.maxFs * 2), color: '1E293B', spaceAfter: 80 }));
         else parts.push(docxParagraphXml(text, { bold: isBold, sizeHalfPt: 22, spaceAfter: 80 }));
@@ -554,6 +633,7 @@
     readExcelWorkbook,
     convertWordToPdfBytes,
     convertExcelToPdfBytes,
+    convertExcelToImages,
     convertExcelToWordBlob,
     convertCurrentPdfToWordBlob,
     convertCurrentPdfToExcelBlob,
