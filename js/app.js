@@ -272,7 +272,7 @@
       <div class="st-group">
         <button class="st-btn" id="st-org-blank"><i data-lucide="file-plus"></i><span>Insert Blank Page</span></button>
         <button class="st-btn" id="st-org-insert"><i data-lucide="file-input"></i><span>Insert PDF</span></button>
-        <button class="st-btn" id="st-org-combine"><i data-lucide="layers"></i><span>Combine Files</span></button>
+        <button class="st-btn st-btn-action" id="st-org-combine"><i data-lucide="layers"></i><span>Merge PDFs</span></button>
         <button class="st-btn" id="st-org-split"><i data-lucide="scissors"></i><span>Split / Extract</span></button>
         <button class="st-btn" id="st-org-reverse"><i data-lucide="arrow-up-down"></i><span>Reverse Order</span></button>
       </div>
@@ -313,7 +313,7 @@
         <button class="st-btn" id="st-compare"><i data-lucide="git-compare-arrows"></i><span>Compare</span></button>
         <button class="st-btn" id="st-templates"><i data-lucide="file-badge"></i><span>Templates</span></button>
         <button class="st-btn" id="st-compress"><i data-lucide="minimize-2"></i><span>Compress</span></button>
-        <button class="st-btn" id="st-merge"><i data-lucide="layers"></i><span>Combine</span></button>
+        <button class="st-btn st-btn-action" id="st-merge"><i data-lucide="layers"></i><span>Merge</span></button>
         <button class="st-btn" id="st-split"><i data-lucide="scissors"></i><span>Split</span></button>
         <button class="st-btn" id="st-i2p"><i data-lucide="images"></i><span>Img→PDF</span></button>
         <button class="st-btn" id="st-export"><i data-lucide="share"></i><span>Export</span></button>
@@ -1099,7 +1099,7 @@
       { label: 'Crop Page', group: 'Edit', icon: 'crop', run: () => { if (state.hasDoc) { setMode('edit'); setTool('crop'); } } },
       { label: 'Create / Place Signature', group: 'Sign', icon: 'signature', run: () => Modals.openSignatureModal() },
       { label: 'Add Approval Stamp', group: 'Sign', icon: 'stamp', run: () => Modals.openStampModal() },
-      { label: 'Combine / Merge PDFs', group: 'Tools', icon: 'layers', run: () => Modals.openMergeModal() },
+      { label: 'Merge / Combine PDFs', group: 'Tools', icon: 'layers', run: () => Modals.openMergeModal() },
       { label: 'Images to PDF', group: 'Tools', icon: 'images', run: () => Modals.openImagesToPdfModal() },
       { label: 'Split / Extract Pages', group: 'Tools', icon: 'scissors', run: () => Modals.openSplitModal() },
       { label: 'Organize Pages Grid', group: 'Pages', icon: 'layout-grid', run: () => { if (state.hasDoc) setMode('organize'); } },
