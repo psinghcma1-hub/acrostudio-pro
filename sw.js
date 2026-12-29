@@ -1,5 +1,5 @@
 /* AcroStudio Pro — Production Offline-First Service Worker (Network-first app shell, Cache-first heavy vendor binaries) */
-const CACHE_NAME = 'acrostudio-pro-v17';
+const CACHE_NAME = 'acrostudio-pro-v18';
 
 const CORE_ASSETS = [
   './',
