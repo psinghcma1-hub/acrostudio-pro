@@ -1146,7 +1146,7 @@
     $('#btn-home').onclick = goHome;
     $('#btn-open').onclick = () => $('#file-input-pdf').click();
     $('#home-btn-open').onclick = () => $('#file-input-pdf').click();
-    $('#home-drop-zone').onclick = () => $('#file-input-pdf').click();
+    $('#home-drop-zone').onclick = (e) => { if (e.target.closest('button')) return; $('#file-input-pdf').click(); };
     $('#btn-new-blank').onclick = async () => loadPdfBytes(await Engine.createBlankPdfBytes('A4'), 'Blank_Document.pdf');
     $('#home-btn-blank').onclick = async () => loadPdfBytes(await Engine.createBlankPdfBytes('A4'), 'Blank_Document.pdf');
     $('#home-btn-sample').onclick = async () => loadPdfBytes(await Engine.createSamplePdfBytes(), 'AcroStudio_Demo.pdf');
