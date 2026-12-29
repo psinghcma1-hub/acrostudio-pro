@@ -391,9 +391,11 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.9; flex-shrink: 0; }
 }
 .hero-btn:active { transform: translateY(1px); }
 .hero-btn-primary {
-  background: var(--accent); color: #fff;
+  background: var(--accent); color: #ffffff !important;
   box-shadow: 0 2px 10px rgba(225, 37, 27, 0.22);
 }
+.hero-btn-primary span,
+.hero-btn-primary svg { color: #ffffff !important; }
 .hero-btn-primary:hover { background: var(--accent-hover); }
 .hero-btn-secondary {
   background: var(--bg-surface); border: 1px solid var(--border-strong); color: var(--text-primary);
@@ -414,9 +416,9 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.9; flex-shrink: 0; }
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
 }
-.drop-zone-card svg { width: 24px; height: 24px; color: var(--text-secondary); }
-.drop-zone-card strong { display: block; color: var(--text-primary); font-size: 13px; margin-bottom: 2px; }
-.drop-zone-card span { font-size: 12px; color: var(--text-muted); }
+.drop-zone-card > svg { width: 24px; height: 24px; color: var(--text-secondary); }
+.drop-zone-card > div > strong { display: block; color: var(--text-primary); font-size: 13px; margin-bottom: 2px; }
+.drop-zone-card > div > span { font-size: 12px; color: var(--text-muted); }
 .drop-zone-card:hover, .drop-zone-card.dragover {
   border-color: var(--accent);
   background: var(--accent-soft);
