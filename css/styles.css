@@ -477,28 +477,47 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.9; flex-shrink: 0; }
 .tool-card strong { font-size: 12.5px; color: var(--text-primary); }
 .tool-card > span:last-child:not(.tc-icon) { font-size: 11.5px; color: var(--text-muted); line-height: 1.4; }
 
-.more-tools-panel {
-  margin-top: 16px;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
+.home-cat-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
-.more-tools-panel summary {
-  list-style: none;
-  cursor: pointer;
+.cat-pill {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition: all 0.14s;
+}
+.cat-pill:hover { border-color: var(--border-strong); color: var(--text-primary); }
+.cat-pill.active {
+  background: var(--text-primary);
+  color: var(--bg-surface);
+  border-color: var(--text-primary);
+}
+#home-tools-grid:not(.expanded):not(.filtered) .extra-tool { display: none; }
+#home-tools-grid.filtered .tool-card.cat-hidden { display: none; }
+.more-tools-btn {
+  margin-top: 12px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
   font-size: 12px;
   font-weight: 500;
   color: var(--text-muted);
-  padding: 4px 6px;
+  padding: 5px 8px;
   border-radius: 6px;
   transition: color 0.15s, background 0.15s;
 }
-.more-tools-panel summary::-webkit-details-marker { display: none; }
-.more-tools-panel summary:hover { color: var(--text-primary); background: var(--bg-hover); }
-.more-tools-panel summary svg { width: 14px; height: 14px; transition: transform 0.18s; }
-.more-tools-panel[open] summary svg { transform: rotate(180deg); }
+.more-tools-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
+.more-tools-btn svg { width: 14px; height: 14px; transition: transform 0.18s; }
+.more-tools-btn.open svg { transform: rotate(180deg); }
 
 .recent-wrap { margin-top: 28px; }
 .recent-list { display: flex; flex-wrap: wrap; gap: 8px; }
