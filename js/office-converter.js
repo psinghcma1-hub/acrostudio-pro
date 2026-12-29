@@ -629,6 +629,239 @@
     return new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
 
+  /* ===================== 6. PDF → POWERPOINT (.pptx) — Real OpenXML Slides via JSZip ===================== */
+  async function convertCurrentPdfToPptxBlob(pages, sources, title = 'Presentation') {
+    if (!pages || !pages.length) throw new Error('Open a PDF first.');
+    const zip = new global.JSZip();
+    const first = pages[0];
+    const ratio = (first.widthPt || 612) / (first.heightPt || 792);
+    // Standard 10in wide slide in EMU (1in = 914400 EMU), height matched to PDF aspect ratio
+    const cx = 9144000;
+    const cy = Math.round(Math.max(4572000, Math.min(12000000, cx / Math.max(0.5, ratio))));
+    const n = pages.length;
+
+    // Minimal valid PPTX package structure compatible with PowerPoint, Google Slides & LibreOffice
+    const slideOverrides = Array.from({ length: n }, (_, i) =>
+      `<Override PartName="/ppt/slides/slide${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`
+    ).join('\n  ');
+    zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="jpg" ContentType="image/jpeg"/>
+  <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+  <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
+  <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
+  <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>
+  ${slideOverrides}
+</Types>`);
+
+    zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+</Relationships>`);
+
+    const sldIds = Array.from({ length: n }, (_, i) => `<p:sldId id="${256 + i}" r:id="rId${i + 2}"/>`).join('');
+    zip.file('ppt/presentation.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+  <p:sldIdLst>${sldIds}</p:sldIdLst>
+  <p:sldSz cx="${cx}" cy="${cy}"/>
+  <p:notesSz cx="${cy}" cy="${cx}"/>
+</p:presentation>`);
+
+    const presRels = Array.from({ length: n }, (_, i) =>
+      `<Relationship Id="rId${i + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i + 1}.xml"/>`
+    ).join('\n  ');
+    zip.file('ppt/_rels/presentation.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+  ${presRels}
+  <Relationship Id="rId${n + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>
+</Relationships>`);
+
+    zip.file('ppt/slideMasters/slideMaster1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+  <p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>
+  <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
+</p:sldMaster>`);
+    zip.file('ppt/slideMasters/_rels/slideMaster1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>
+</Relationships>`);
+    zip.file('ppt/slideLayouts/slideLayout1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank">
+  <p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>
+</p:sldLayout>`);
+    zip.file('ppt/slideLayouts/_rels/slideLayout1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>
+</Relationships>`);
+    zip.file('ppt/theme/theme1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="AcroStudio">
+  <a:themeElements>
+    <a:clrScheme name="AcroStudio"><a:dk1><a:srgbClr val="111827"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1E293B"/></a:dk2><a:lt2><a:srgbClr val="F8FAFC"/></a:lt2><a:accent1><a:srgbClr val="E1251B"/></a:accent1><a:accent2><a:srgbClr val="2F81F7"/></a:accent2><a:accent3><a:srgbClr val="16A34A"/></a:accent3><a:accent4><a:srgbClr val="D97706"/></a:accent4><a:accent5><a:srgbClr val="8B5CF6"/></a:accent5><a:accent6><a:srgbClr val="0EA5E9"/></a:accent6><a:hlink><a:srgbClr val="2563EB"/></a:hlink><a:folHlink><a:srgbClr val="7C3AED"/></a:folHlink></a:clrScheme>
+    <a:fontScheme name="Standard"><a:majorFont><a:latin typeface="Calibri"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme>
+    <a:fmtScheme name="Basic"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>
+  </a:themeElements>
+</a:theme>`);
+
+    for (let i = 0; i < n; i++) {
+      const pe = pages[i];
+      const src = sources.get(pe.sourceId);
+      const canvas = await global.PdfEngine.renderPageOffscreenCanvas(src, pe, 1.8);
+      const b64 = canvas.toDataURL('image/jpeg', 0.88).split(',')[1];
+      zip.file(`ppt/media/slide${i + 1}.jpg`, b64, { base64: true });
+      zip.file(`ppt/slides/_rels/slide${i + 1}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/slide${i + 1}.jpg"/>
+</Relationships>`);
+      zip.file(`ppt/slides/slide${i + 1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+  <p:cSld>
+    <p:spTree>
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr/>
+      <p:pic>
+        <p:nvPicPr><p:cNvPr id="2" name="Slide ${i + 1}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>
+        <p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+        <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+      </p:pic>
+    </p:spTree>
+  </p:cSld>
+</p:sld>`);
+    }
+
+    return await zip.generateAsync({
+      type: 'blob',
+      mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    });
+  }
+
+  /* ===================== 7. HTML → PDF (Full Unicode / Hindi Support) ===================== */
+  async function convertHtmlToPdfBytes(htmlText, title = 'HTML_Document') {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(`<body>${htmlText || ''}</body>`, 'text/html');
+    doc.querySelectorAll('script,style,iframe,noscript').forEach((n) => n.remove());
+
+    const widthPt = 595.28, heightPt = 841.89;
+    const dpiScale = 2.0;
+    const pwPx = Math.round(widthPt * dpiScale);
+    const phPx = Math.round(heightPt * dpiScale);
+    const margin = Math.round(48 * dpiScale);
+    const usableW = pwPx - margin * 2;
+    const maxY = phPx - margin - 24 * dpiScale;
+
+    const pages = [];
+    const first = makePageCanvas(pwPx, phPx);
+    pages.push(first.canvas);
+    const stateObj = { ctx: first.ctx, y: margin, rowAlt: 0 };
+
+    const newPage = () => {
+      const p = makePageCanvas(pwPx, phPx);
+      pages.push(p.canvas);
+      stateObj.ctx = p.ctx;
+      stateObj.y = margin;
+    };
+
+    const drawText = (txt, fsPt, bold = false, italic = false, color = '#0f172a', gapPt = 7, indentPt = 0) => {
+      const clean = String(txt || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return;
+      const fs = fsPt * dpiScale;
+      const lh = fs * 1.38;
+      const ind = indentPt * dpiScale;
+      stateObj.ctx.font = `${italic ? 'italic ' : ''}${bold ? '700 ' : '400 '}${fs}px "Segoe UI", "Nirmala UI", Arial, sans-serif`;
+      const lines = wrapCanvasText(stateObj.ctx, clean, Math.max(40, usableW - ind));
+      for (const ln of lines) {
+        if (stateObj.y + lh > maxY) newPage();
+        stateObj.ctx.font = `${italic ? 'italic ' : ''}${bold ? '700 ' : '400 '}${fs}px "Segoe UI", "Nirmala UI", Arial, sans-serif`;
+        stateObj.ctx.fillStyle = color;
+        stateObj.ctx.textBaseline = 'top';
+        stateObj.ctx.fillText(ln, margin + ind, stateObj.y);
+        stateObj.y += lh;
+      }
+      stateObj.y += gapPt * dpiScale;
+    };
+
+    const walk = (node) => {
+      for (const ch of [...node.childNodes]) {
+        if (ch.nodeType === 3) {
+          if (ch.textContent.trim()) drawText(ch.textContent, 11);
+          continue;
+        }
+        if (ch.nodeType !== 1) continue;
+        const tag = ch.tagName.toLowerCase();
+        if (tag === 'h1') drawText(ch.textContent, 20, true, false, '#0f172a', 10);
+        else if (tag === 'h2') drawText(ch.textContent, 15.5, true, false, '#e1251b', 8);
+        else if (tag === 'h3' || tag === 'h4') drawText(ch.textContent, 13, true, false, '#1e293b', 6);
+        else if (tag === 'p' || tag === 'blockquote') drawText(ch.textContent, 11, false, tag === 'blockquote', '#1e293b', 7, tag === 'blockquote' ? 16 : 0);
+        else if (tag === 'pre' || tag === 'code') drawText(ch.textContent, 9.5, false, false, '#334155', 7, 10);
+        else if (tag === 'ul' || tag === 'ol') {
+          let idx = 1;
+          for (const li of ch.querySelectorAll(':scope > li')) {
+            drawText(`${tag === 'ol' ? (idx++) + '.' : '•'} ${li.textContent.trim()}`, 11, false, false, '#1e293b', 4, 14);
+          }
+          stateObj.y += 4 * dpiScale;
+        } else if (tag === 'table') {
+          const rows = [...ch.querySelectorAll('tr')].map((tr) => [...tr.querySelectorAll('th,td')].map((c) => c.textContent.trim()));
+          if (rows.length) drawTableOnPages(pages, stateObj, rows, { pwPx, phPx, margin, fontScale: dpiScale * 0.78 });
+        } else if (tag === 'hr') {
+          stateObj.ctx.strokeStyle = '#cbd5e1';
+          stateObj.ctx.lineWidth = 1.5;
+          stateObj.ctx.beginPath();
+          stateObj.ctx.moveTo(margin, stateObj.y + 4);
+          stateObj.ctx.lineTo(pwPx - margin, stateObj.y + 4);
+          stateObj.ctx.stroke();
+          stateObj.y += 14 * dpiScale;
+        } else {
+          walk(ch);
+        }
+      }
+    };
+    walk(doc.body);
+    return await canvasesToPdfBytes(pages, widthPt, heightPt, title);
+  }
+
+  /* ===================== 8. REPAIR PDF (Clean Rebuild + Raster Fallback) ===================== */
+  async function repairPdfBytes(rawBytes, forceRaster = false) {
+    if (!forceRaster) {
+      try {
+        const srcDoc = await PDFDocument.load(rawBytes, { ignoreEncryption: true, updateMetadata: false });
+        const outDoc = await PDFDocument.create();
+        const copied = await outDoc.copyPages(srcDoc, srcDoc.getPageIndices());
+        copied.forEach((p) => outDoc.addPage(p));
+        outDoc.setCreator('AcroStudio Pro (Repaired)');
+        const bytes = await outDoc.save({ useObjectStreams: true });
+        return { bytes, pageCount: copied.length, method: 'Structural xref & object stream rebuild' };
+      } catch {}
+    }
+    // Fallback: decode page-by-page with PDF.js and rebuild clean fresh PDF
+    const pdfJsDoc = await global.PdfEngine.loadPdfJsDocument(rawBytes);
+    const outDoc = await PDFDocument.create();
+    outDoc.setCreator('AcroStudio Pro (Raster Repaired)');
+    for (let i = 1; i <= pdfJsDoc.numPages; i++) {
+      const page = await pdfJsDoc.getPage(i);
+      const vp1 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: 1.8 });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const b64 = c.toDataURL('image/jpeg', 0.9).split(',')[1];
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
+      const jpg = await outDoc.embedJpg(arr);
+      const p = outDoc.addPage([vp1.width, vp1.height]);
+      p.drawImage(jpg, { x: 0, y: 0, width: vp1.width, height: vp1.height });
+    }
+    return { bytes: await outDoc.save({ useObjectStreams: true }), pageCount: pdfJsDoc.numPages, method: 'Deep page-by-page raster recovery' };
+  }
+
   global.OfficeConverter = {
     readExcelWorkbook,
     convertWordToPdfBytes,
@@ -637,5 +870,8 @@
     convertExcelToWordBlob,
     convertCurrentPdfToWordBlob,
     convertCurrentPdfToExcelBlob,
+    convertCurrentPdfToPptxBlob,
+    convertHtmlToPdfBytes,
+    repairPdfBytes,
   };
 })(window);
