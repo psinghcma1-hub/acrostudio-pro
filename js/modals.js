@@ -454,17 +454,18 @@
     const body = `
       <div class="drop-zone-card" id="merge-add-zone" style="margin:0;padding:14px">
         <i data-lucide="plus-circle"></i>
-        <div><strong>Click to add PDF files or images</strong><span>Drag rows to reorder before combining</span></div>
+        <div><strong>Click to add PDF files or images</strong><span>Drag rows to reorder before merging</span></div>
       </div>
+      ${state.hasDoc ? `<button class="mini-btn" id="merge-add-current"><i data-lucide="file-plus"></i> Add Currently Open PDF (${esc(state.fileName)})</button>` : ''}
       <div id="merge-file-list" class="file-list"></div>
       <input id="merge-hidden-input" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp" multiple hidden />
     `;
     const footer = `
       <button class="mini-btn" id="merge-cancel">Cancel</button>
-      <button class="mini-btn" id="merge-download" disabled>Combine &amp; Download</button>
-      <button class="mini-btn mini-btn-primary" id="merge-open" disabled>Combine &amp; Open in Editor</button>
+      <button class="mini-btn" id="merge-download" disabled>Merge &amp; Download</button>
+      <button class="mini-btn mini-btn-primary" id="merge-open" disabled>Merge &amp; Open in Editor</button>
     `;
-    const root = openModal('Combine / Merge Files into PDF', body, footer, 'modal-lg');
+    const root = openModal('Merge / Combine PDFs & Images', body, footer, 'modal-lg');
 
     const listEl = root.querySelector('#merge-file-list');
     let dragIdx = null;
@@ -511,6 +512,18 @@
 
     const hidden = root.querySelector('#merge-hidden-input');
     root.querySelector('#merge-add-zone').onclick = () => hidden.click();
+    root.querySelector('#merge-add-current')?.addEventListener('click', async () => {
+      try {
+        global.AcroApp?.setLoading(true, 'Adding current PDF...');
+        const bytes = await global.PdfEngine.exportPdf({ applyRedactions: true });
+        items.push({ id: uid('mf'), kind: 'pdf', name: state.fileName, size: bytes.length, pages: state.pages.length, bytes });
+        renderList();
+      } catch (err) {
+        global.AcroApp?.toast('Could not add current PDF: ' + err.message, 'error');
+      } finally {
+        global.AcroApp?.setLoading(false);
+      }
+    });
     hidden.onchange = () => { addFiles(hidden.files); hidden.value = ''; };
     root.querySelector('#merge-cancel').onclick = closeModal;
 
