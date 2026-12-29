@@ -161,7 +161,7 @@
 
     // User preferences
     author: localStorage.getItem(STORAGE_KEY_AUTHOR) || 'User',
-    theme: localStorage.getItem(STORAGE_KEY_THEME) || 'dark',
+    theme: localStorage.getItem(STORAGE_KEY_THEME) || 'light',
     savedSignatures: safeJsonParse(localStorage.getItem(STORAGE_KEY_SIGS), []),
     recentFiles: safeJsonParse(localStorage.getItem(STORAGE_KEY_RECENT), []),
   };
