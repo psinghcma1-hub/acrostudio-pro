@@ -752,6 +752,7 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.9; flex-shrink: 0; }
 .tool-cross .annot-layer,
 .tool-dot .annot-layer,
 .tool-stamp .annot-layer,
+.tool-place-form .annot-layer,
 .tool-sign .annot-layer { cursor: copy; }
 
 /* Detected PDF Text Runs (Edit PDF Text mode) */
