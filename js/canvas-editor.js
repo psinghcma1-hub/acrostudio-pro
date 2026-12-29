@@ -200,7 +200,7 @@
         state.selectedAnnot = { pageUid: pageEntry.uid, annotId: annot.id };
         state.editingAnnotId = annot.id;
         state.activeTool = 'select';
-        emit('tool-change');
+        emit('tool-change', { keepEditing: true });
         emit('render-annots', { pageUid: pageEntry.uid });
         emit('selection-change');
       });
@@ -547,7 +547,8 @@
         }
         if (state.activeTool !== 'select' && a.type !== 'note') return;
         e.stopPropagation();
-        selectAnnot(pageEntry.uid, a.id);
+        const alreadySelected = state.selectedAnnot && state.selectedAnnot.pageUid === pageEntry.uid && state.selectedAnnot.annotId === a.id;
+        if (!alreadySelected) selectAnnot(pageEntry.uid, a.id);
         if (!a.locked) startDragMove(e, layer, pageEntry, a, widthPx, heightPx);
       });
 
@@ -724,7 +725,7 @@
         state.selectedAnnot = { pageUid: pageEntry.uid, annotId: annot.id };
         state.editingAnnotId = annot.id;
         state.activeTool = 'select';
-        emit('tool-change');
+        emit('tool-change', { keepEditing: true });
         renderAnnotationsOnPage(wrapper, pageEntry, widthPx, heightPx);
         emit('selection-change');
         return;
