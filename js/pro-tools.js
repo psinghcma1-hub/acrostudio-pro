@@ -26,12 +26,21 @@
           <label>Batch Action</label>
           <select id="batch-action" class="insp-select">
             <option value="compress">Compress / Optimize PDFs</option>
+            <option value="ocr">Run Offline OCR → Searchable PDF + .TXT</option>
             <option value="watermark">Add Watermark to All PDFs</option>
             <option value="grayscale">Convert All to Grayscale (B&amp;W)</option>
             <option value="sanitize">Strip All Metadata (Sanitize)</option>
             <option value="resize-a4">Resize All Pages to A4</option>
             <option value="to-docx">Convert All PDFs → Word (.docx)</option>
             <option value="to-xlsx">Convert All PDFs → Excel (.xlsx)</option>
+          </select>
+        </div>
+        <div class="form-field" id="batch-ocr-wrap" hidden>
+          <label>OCR Language (100% Offline)</label>
+          <select id="batch-ocr-lang" class="insp-select">
+            <option value="eng">English (Offline)</option>
+            <option value="hin">Hindi / हिन्दी (Offline)</option>
+            <option value="eng+hin" selected>Mixed: English + Hindi (Offline)</option>
           </select>
         </div>
         <div class="form-field" id="batch-wm-wrap" hidden>
@@ -81,6 +90,7 @@
     actSel.onchange = () => {
       root.querySelector('#batch-wm-wrap').hidden = actSel.value !== 'watermark';
       root.querySelector('#batch-comp-wrap').hidden = actSel.value !== 'compress';
+      root.querySelector('#batch-ocr-wrap').hidden = actSel.value !== 'ocr';
     };
     root.querySelector('#batch-cancel').onclick = Modals.closeModal;
 
@@ -92,6 +102,7 @@
 
       const zip = new global.JSZip();
       const compMap = { high: { dpi: 180, quality: 0.82 }, balanced: { dpi: 130, quality: 0.68 }, small: { dpi: 96, quality: 0.48 } };
+      const ocrSummary = [];
 
       try {
         for (let i = 0; i < files.length; i++) {
@@ -116,6 +127,25 @@
           if (action === 'compress') {
             const out = await Engine.exportPdf({ pages: tmpPages, sources: tmpSources, compress: compMap[root.querySelector('#batch-comp-q').value] });
             zip.file(`${base}_compressed.pdf`, out);
+          } else if (action === 'ocr') {
+            const lang = root.querySelector('#batch-ocr-lang').value || 'eng';
+            const textParts = [];
+            let fileWords = 0, confSum = 0;
+            for (let pIdx = 0; pIdx < tmpPages.length; pIdx++) {
+              root.querySelector('#batch-status').textContent = `OCR ${i + 1}/${files.length} (${f.name}) — Page ${pIdx + 1}/${tmpPages.length}...`;
+              const pe = tmpPages[pIdx];
+              const canvas = await Engine.renderPageOffscreenCanvas(tmpSources.get(srcId), pe, 2.2);
+              const res = await global.AcroOcr.recognizeCanvas(canvas, lang);
+              pe.ocrWords = res.words || [];
+              fileWords += pe.ocrWords.length;
+              confSum += res.confidence || 0;
+              textParts.push(`--- Page ${pIdx + 1} (${res.confidence || 0}% conf) ---\n${res.text || ''}`);
+            }
+            const avgConf = tmpPages.length ? Math.round(confSum / tmpPages.length) : 0;
+            const out = await Engine.exportPdf({ pages: tmpPages, sources: tmpSources });
+            zip.file(`${base}_searchable.pdf`, out);
+            zip.file(`${base}_ocr.txt`, textParts.join('\n\n'));
+            ocrSummary.push(`${f.name}: ${tmpPages.length} page(s), ${fileWords} words, ${avgConf}% avg conf`);
           } else if (action === 'watermark') {
             const eff = global.AcroState.createDefaultEffects();
             eff.watermark.enabled = true;
@@ -145,6 +175,9 @@
         root.querySelector('#batch-pct').textContent = '100%';
         root.querySelector('#batch-fill').style.width = '100%';
 
+        if (action === 'ocr' && ocrSummary.length) {
+          zip.file('OCR_Summary.txt', `AcroStudio Pro Batch OCR Report (${new Date().toLocaleString()})\n\n` + ocrSummary.join('\n'));
+        }
         const zipBlob = await zip.generateAsync({ type: 'blob' });
         Engine.downloadBlob(zipBlob, `AcroStudio_Batch_${action}.zip`);
         global.AcroApp?.toast(`Batch complete! Downloaded ${files.length} processed file(s).`, 'success');
