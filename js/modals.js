@@ -2048,8 +2048,8 @@
         }
         const widthPt = data.widthPt || pe.widthPt || 612;
         const heightPt = data.heightPt || pe.heightPt || 792;
-        const padXPt = 1.5;
-        const padYPt = 1.0;
+        const padXPt = 0.8;
+        const padYPt = 0.3;
 
         for (const r of matches) {
           const orig = r.str || r.text || '';
@@ -2074,7 +2074,7 @@
             h: ah,
             padX: padXPt,
             padY: padYPt,
-            lineHeight: 1.15,
+            lineHeight: 1.04,
             text: replaced,
             fontFamily: (autoMatch && r.family) ? r.family : (state.toolProps.fontFamily || 'Helvetica'),
             fontSize: Math.max(6, Math.min(72, Math.round((r.fontSizePt || 12) * 10) / 10)),
