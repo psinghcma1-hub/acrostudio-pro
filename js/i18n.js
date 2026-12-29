@@ -137,14 +137,6 @@
       }
     }
 
-    // Update hero H1 cleanly
-    const h1 = document.querySelector('.home-hero h1');
-    if (h1) {
-      h1.innerHTML = currentLang === 'hi'
-        ? 'PDF एडिटिंग का सब कुछ, बिल्कुल <span>Acrobat Pro</span> जैसा'
-        : 'Everything you need to edit PDFs like <span>Acrobat Pro</span>';
-    }
-
     const btn = document.getElementById('btn-lang-toggle');
     if (btn) {
       btn.querySelector('span').textContent = currentLang === 'hi' ? 'EN' : 'हिन्दी';
