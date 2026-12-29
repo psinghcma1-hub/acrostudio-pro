@@ -287,20 +287,20 @@
         return [best.r / best.count, best.g / best.count, best.b / best.count];
       };
 
-      // 1. Sample perimeter ring outside text bbox for exact background color
+      // 1. Sample background directly from the interior + 1px inner edge of the text bbox
+      // (dominant flat color behind glyphs covers 60-85% of pixels — immune to nearby white margins or lines!)
       const bgSamples = [];
-      const bgStep = Math.max(1, Math.floor(Math.max(bw, bh) / 48));
-      for (let gx = rx0; gx <= rx1; gx += bgStep) {
-        if (y0 - ring >= 0) {
-          for (let gy = ry0; gy < Math.max(ry0 + 1, y0 - 1); gy++) bgSamples.push(pxAt(gx, gy));
-        }
-        if (y1 + 1 <= ry1) {
-          for (let gy = Math.min(ry1, y1 + 1); gy <= ry1; gy++) bgSamples.push(pxAt(gx, gy));
+      const bgStepX = Math.max(1, Math.floor(bw / 60));
+      const bgStepY = Math.max(1, Math.floor(bh / 24));
+      for (let gy = y0; gy <= y1; gy += bgStepY) {
+        for (let gx = x0; gx <= x1; gx += bgStepX) {
+          bgSamples.push(pxAt(gx, gy));
         }
       }
-      for (let gy = y0; gy <= y1; gy += bgStep) {
-        if (x0 - ring >= 0) bgSamples.push(pxAt(rx0, gy));
-        if (x1 + 1 <= rx1) bgSamples.push(pxAt(rx1, gy));
+      // Also include 1px top/bottom edges strictly right next to glyphs
+      for (let gx = x0; gx <= x1; gx += bgStepX) {
+        if (y0 - 1 >= ry0) bgSamples.push(pxAt(gx, y0 - 1));
+        if (y1 + 1 <= ry1) bgSamples.push(pxAt(gx, y1 + 1));
       }
       const bgRgb = pickDominant(bgSamples.length ? bgSamples : [pxAt(x0, y0)], 10) || [255, 255, 255];
       const bgLum = 0.299 * bgRgb[0] + 0.587 * bgRgb[1] + 0.114 * bgRgb[2];
