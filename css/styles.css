@@ -894,7 +894,8 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.9; flex-shrink: 0; }
 .annot-obj-edit-text {
   box-sizing: border-box;
   display: block;
-  border-radius: 1px;
+  border-radius: 0;
+  border: none;
 }
 .annot-obj-text.editing {
   outline: 2px solid #2f81f7 !important;
