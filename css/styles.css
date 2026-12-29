@@ -1412,5 +1412,5 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 1.9; flex-shrink: 0; }
 @media (max-width: 960px) {
   .right-sidebar { position: absolute; right: 0; top: 0; bottom: 0; box-shadow: var(--shadow-lg); }
   .sidebar-drawer { width: 185px; }
-  #btn-export-modal span, #btn-merge-top span, #btn-new-blank span { display: none; }
+  #btn-export-modal span, #btn-new-blank span { display: none; }
 }
