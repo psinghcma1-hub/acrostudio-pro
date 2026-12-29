@@ -1960,6 +1960,47 @@
     return await outDoc.save({ useObjectStreams: true });
   }
 
+  /* ===================== Sejda-Style: Flip / Mirror PDF & Full Flatten ===================== */
+  async function flipPdfPagesBytes(pages, sources, axis = 'horizontal', dpi = 160) {
+    const outDoc = await PDFDocument.create();
+    outDoc.setCreator('AcroStudio Pro');
+    const scale = dpi / 72;
+    for (const pe of pages) {
+      const srcCanvas = document.createElement('canvas');
+      await renderPageWithOverlayToCanvas(sources.get(pe.sourceId), pe, scale, srcCanvas);
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = srcCanvas.width; outCanvas.height = srcCanvas.height;
+      const ctx = outCanvas.getContext('2d');
+      ctx.save();
+      if (axis === 'vertical') { ctx.translate(0, outCanvas.height); ctx.scale(1, -1); }
+      else { ctx.translate(outCanvas.width, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(srcCanvas, 0, 0);
+      ctx.restore();
+      const bytes = dataUrlToUint8Array(outCanvas.toDataURL('image/jpeg', 0.9)).bytes;
+      const jpg = await outDoc.embedJpg(bytes);
+      const wPt = pe.widthPt || 595.28, hPt = pe.heightPt || 841.89;
+      const p = outDoc.addPage([wPt, hPt]);
+      p.drawImage(jpg, { x: 0, y: 0, width: wPt, height: hPt });
+    }
+    return await outDoc.save({ useObjectStreams: true });
+  }
+
+  async function flattenAllToPdfBytes(pages, sources, dpi = 160) {
+    const outDoc = await PDFDocument.create();
+    outDoc.setCreator('AcroStudio Pro (Flattened)');
+    const scale = dpi / 72;
+    for (const pe of pages) {
+      const c = document.createElement('canvas');
+      await renderPageWithOverlayToCanvas(sources.get(pe.sourceId), pe, scale, c);
+      const bytes = dataUrlToUint8Array(c.toDataURL('image/jpeg', 0.9)).bytes;
+      const jpg = await outDoc.embedJpg(bytes);
+      const wPt = pe.widthPt || 595.28, hPt = pe.heightPt || 841.89;
+      const p = outDoc.addPage([wPt, hPt]);
+      p.drawImage(jpg, { x: 0, y: 0, width: wPt, height: hPt });
+    }
+    return await outDoc.save({ useObjectStreams: true });
+  }
+
   global.PdfEngine = {
     formatBytes,
     hexToRgb01,
@@ -1986,5 +2027,7 @@
     createNUpPdfBytes,
     splitPagesInHalfBytes,
     alternateMixPdfsBytes,
+    flipPdfPagesBytes,
+    flattenAllToPdfBytes,
   };
 })(window);
