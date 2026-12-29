@@ -119,12 +119,23 @@
         <div style="font-size:12px">Signed in as <strong>${esc(currentUser.email)}</strong></div>
         <button class="text-btn-sm" id="cl-signout">Sign Out</button>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
         <button class="mini-btn mini-btn-primary" id="cl-upload" ${state.hasDoc ? '' : 'disabled'}>
-          <i data-lucide="cloud-upload"></i> Save Active PDF to Cloud
+          <i data-lucide="cloud-upload"></i> Save Active PDF
         </button>
-        <button class="mini-btn" id="cl-refresh"><i data-lucide="refresh-cw"></i> Refresh</button>
-        <input id="cl-search" class="insp-input" style="flex:1;min-width:140px" placeholder="Search cloud PDFs..." />
+        <button class="mini-btn" id="cl-batch-up"><i data-lucide="folder-up"></i> Upload PDF(s)</button>
+        <input id="cl-batch-input" type="file" accept=".pdf,application/pdf" multiple hidden />
+        <button class="mini-btn" id="cl-refresh" title="Refresh list"><i data-lucide="refresh-cw"></i></button>
+        <input id="cl-search" class="insp-input" style="flex:1;min-width:120px" placeholder="Search cloud PDFs..." />
+        <select id="cl-sort" class="insp-select" style="width:120px">
+          <option value="newest">Newest</option>
+          <option value="name">Name A–Z</option>
+          <option value="size">Largest</option>
+        </select>
+      </div>
+      <div class="insp-row" style="font-size:11.5px;color:var(--text-secondary)">
+        <span id="cl-sync-time">Ready</span>
+        <span class="muted-sm">Row-Level Security • Private Bucket</span>
       </div>
       <div class="ocr-progress-wrap" style="padding:8px 10px">
         <div class="ocr-meta-row"><span>Cloud Storage Used</span><strong id="cl-quota-txt">Calculating...</strong></div>
@@ -149,9 +160,16 @@
     const renderRows = () => {
       const listEl = root.querySelector('#cl-list');
       const q = (root.querySelector('#cl-search')?.value || '').trim().toLowerCase();
-      const filtered = cachedDocs.filter((d) => !q || String(d.name || '').toLowerCase().includes(q));
+      const sortMode = root.querySelector('#cl-sort')?.value || 'newest';
+      const filtered = cachedDocs
+        .filter((d) => !q || String(d.name || '').toLowerCase().includes(q))
+        .sort((a, b) => {
+          if (sortMode === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
+          if (sortMode === 'size') return Number(b.size_bytes || 0) - Number(a.size_bytes || 0);
+          return new Date(b.updated_at) - new Date(a.updated_at);
+        });
       if (!filtered.length) {
-        listEl.innerHTML = `<div class="empty-hint">${cachedDocs.length ? 'No matching PDFs.' : 'No cloud PDFs saved yet. Click "Save Active PDF to Cloud" above!'}</div>`;
+        listEl.innerHTML = `<div class="empty-hint">${cachedDocs.length ? 'No matching PDFs.' : 'No cloud PDFs saved yet. Click "Save Active PDF" or "Upload PDF(s)" above!'}</div>`;
         return;
       }
       listEl.innerHTML = filtered.map((d) => `
@@ -159,15 +177,29 @@
           <i data-lucide="file-text"></i>
           <div class="file-list-info">
             <strong>${esc(d.name)}</strong>
-            <span>${d.page_count}p • ${global.PdfEngine.formatBytes(d.size_bytes)} • ${new Date(d.updated_at).toLocaleDateString()}</span>
+            <span>${d.page_count}p • ${global.PdfEngine.formatBytes(d.size_bytes)} • ${new Date(d.updated_at).toLocaleDateString()}${d.sha256_hash ? ` • <code>${esc(String(d.sha256_hash).slice(0, 8))}</code>` : ''}</span>
           </div>
           <button class="mini-btn" data-clopen="${esc(d.id)}" title="Open in Editor">Open</button>
+          <button class="mini-icon-btn" data-cldl="${esc(d.id)}" title="Download PDF"><i data-lucide="download"></i></button>
           <button class="mini-icon-btn" data-clshare="${esc(d.id)}" title="Copy 24h Share Link"><i data-lucide="share-2"></i></button>
           <button class="mini-icon-btn" data-clren="${esc(d.id)}" title="Rename"><i data-lucide="pencil"></i></button>
           <button class="mini-icon-btn" data-cldel="${esc(d.id)}" title="Delete from Cloud"><i data-lucide="trash-2"></i></button>
         </div>
       `).join('');
       global.lucide?.createIcons({ nodes: [listEl] });
+
+      listEl.querySelectorAll('[data-cldl]').forEach((b) => b.onclick = async () => {
+        const doc = cachedDocs.find((x) => x.id === b.dataset.cldl);
+        if (!doc) return;
+        try {
+          const { data: blob, error: dlErr } = await sb.storage.from(BUCKET).download(doc.storage_path);
+          if (dlErr) throw dlErr;
+          global.PdfEngine.downloadBlob(blob, doc.name);
+          global.AcroApp?.toast(`Downloaded ${doc.name}`, 'success');
+        } catch (err) {
+          global.AcroApp?.toast('Download failed: ' + err.message, 'error');
+        }
+      });
 
       listEl.querySelectorAll('[data-clopen]').forEach((b) => b.onclick = async () => {
         const doc = cachedDocs.find((x) => x.id === b.dataset.clopen);
@@ -235,9 +267,51 @@
       const qb = root.querySelector('#cl-quota-bar');
       if (qt) qt.textContent = `${global.PdfEngine.formatBytes(totalBytes)} / 1 GB (${cachedDocs.length} file${cachedDocs.length === 1 ? '' : 's'})`;
       if (qb) qb.style.width = `${Math.max(cachedDocs.length ? 1 : 0, pct)}%`;
+      const stEl = root.querySelector('#cl-sync-time');
+      if (stEl) stEl.textContent = `Last synced: ${new Date().toLocaleTimeString()}`;
       renderRows();
     };
     root.querySelector('#cl-search')?.addEventListener('input', renderRows);
+    root.querySelector('#cl-sort')?.addEventListener('change', renderRows);
+
+    // Multi-file direct upload straight into Supabase Cloud Storage
+    const batchInp = root.querySelector('#cl-batch-input');
+    root.querySelector('#cl-batch-up').onclick = () => batchInp.click();
+    batchInp.onchange = async () => {
+      const files = [...(batchInp.files || [])].filter((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+      if (!files.length) return;
+      try {
+        let done = 0;
+        for (const f of files) {
+          global.AcroApp?.setLoading(true, `Uploading ${done + 1}/${files.length}: ${f.name}...`);
+          const bytes = new Uint8Array(await f.arrayBuffer());
+          const hash = await sha256Hex(bytes);
+          let pageCount = 1;
+          try {
+            const pDoc = await global.PdfEngine.loadPdfJsDocument(bytes);
+            pageCount = pDoc.numPages || 1;
+            pDoc.destroy();
+          } catch {}
+          const safeName = f.name.replace(/[^\w.\-() ]+/g, '_') || 'document.pdf';
+          const storagePath = `${currentUser.id}/${Date.now()}_${done}_${safeName}`;
+          const { error: upErr } = await sb.storage.from(BUCKET).upload(storagePath, f, { contentType: 'application/pdf', upsert: true });
+          if (upErr) throw upErr;
+          const { error: dbErr } = await sb.from('documents').insert({
+            user_id: currentUser.id, name: f.name, storage_path: storagePath,
+            size_bytes: bytes.length, page_count: pageCount, sha256_hash: hash,
+          });
+          if (dbErr) throw dbErr;
+          done++;
+        }
+        global.AcroApp?.toast(`Uploaded ${done} PDF(s) to Supabase Cloud!`, 'success');
+        loadList();
+      } catch (err) {
+        global.AcroApp?.toast('Batch upload failed: ' + err.message, 'error');
+      } finally {
+        batchInp.value = '';
+        global.AcroApp?.setLoading(false);
+      }
+    };
 
     root.querySelector('#cl-refresh').onclick = loadList;
     root.querySelector('#cl-upload').onclick = async () => {
